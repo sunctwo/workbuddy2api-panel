@@ -1,0 +1,2213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workbuddy2api-panel · 解耦目标架构 · v1.1</title>
+<script>
+(function () {
+  'use strict';
+  var theme = 'light';
+  try {
+    var saved = window.localStorage.getItem('wb2a-arch-theme');
+    if (saved === 'light' || saved === 'dark') {
+      theme = saved;
+    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      theme = 'dark';
+    }
+  } catch (err) {
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      theme = 'dark';
+    }
+  }
+  document.documentElement.setAttribute('data-theme', theme);
+})();
+</script>
+<style>
+  :root{
+    color-scheme:light;
+    --paper:#ffffff;
+    --ink:#0b1f33;
+    --ink-2:#31465a;
+    --muted:#5f7385;
+    --line:#8397a8;
+    --line-strong:#22384d;
+    --blue:#0b4f8a;
+    --blue-soft:#f1f7fd;
+    --orange:#9a4a0a;
+    --orange-soft:#fff7ed;
+    --red:#8a2c1f;
+    --grid:#d5e0e9;
+    --surface-toolbar:#fbfcfd;
+    --surface-hover:#f4f8fb;
+    --surface-external:#f8fafc;
+    --surface-panel:#fcfdfe;
+    --surface-code:#f4f7fa;
+    --btn-hover:#f1f5f9;
+    --btn-active:#e5ecf3;
+    --hl-soft:#e8f3fd;
+    --inverse-bg:#0b1f33;
+    --inverse-ink:#ffffff;
+    --inverse-muted:#e3edf6;
+    --inverse-line:#4a6178;
+    --inverse-tag:#dbe8f3;
+    --inverse-tab-no:#b9cde0;
+    --change:#a8400a;
+    --change-soft:#fff3e8;
+    --change-ink:#ffffff;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+  }
+  [data-theme="dark"]{
+    color-scheme:dark;
+    --paper:#0b141c;
+    --ink:#e7eef5;
+    --ink-2:#b8c8d6;
+    --muted:#96a9ba;
+    --line:#557084;
+    --line-strong:#879daf;
+    --blue:#7cc0ff;
+    --blue-soft:#102a3e;
+    --orange:#f2a766;
+    --orange-soft:#2d1d0e;
+    --red:#ff9583;
+    --grid:#263744;
+    --surface-toolbar:#101b25;
+    --surface-hover:#14212c;
+    --surface-external:#0e1922;
+    --surface-panel:#0d1821;
+    --surface-code:#17242f;
+    --btn-hover:#1a2936;
+    --btn-active:#223444;
+    --hl-soft:#16314a;
+    --inverse-bg:#dbe7f1;
+    --inverse-ink:#0a1520;
+    --inverse-muted:#31465a;
+    --inverse-line:#8ba3b7;
+    --inverse-tag:#22384d;
+    --inverse-tab-no:#4e657a;
+    --change:#ffb27a;
+    --change-soft:#33220f;
+    --change-ink:#241505;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.55;
+    overflow-x:hidden;
+    overflow-x:clip;
+  }
+  [hidden]{display:none !important}
+  h1,h2,h3,p,ul{margin-top:0}
+  h1,h2,h3{letter-spacing:-.01em}
+  a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+  code,.mono{font-family:var(--mono);font-size:.92em}
+  button{
+    font-family:inherit;
+    font-size:13px;
+    line-height:1.2;
+    color:var(--ink);
+    background:var(--paper);
+    border:1px solid var(--line-strong);
+    padding:9px 12px;
+    cursor:pointer;
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  button:hover{background:var(--btn-hover)}
+  button:active{background:var(--btn-active)}
+  button:focus-visible,
+  .node:focus-visible,
+  .canvas-wrap:focus-visible{
+    outline:2px solid var(--blue);
+    outline-offset:2px;
+  }
+  .wrap{
+    width:100%;
+    max-width:1320px;
+    margin:0 auto;
+    padding:20px 24px 52px;
+  }
+  .masthead{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 274px;
+    border:2px solid var(--line-strong);
+    margin-top:8px;
+  }
+  .masthead-main{
+    padding:22px 24px 20px;
+    border-right:1px solid var(--line-strong);
+    min-width:0;
+  }
+  .kicker{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--blue);
+    margin-bottom:10px;
+  }
+  h1{
+    font-size:clamp(26px,4.4vw,43px);
+    line-height:1.12;
+    margin-bottom:10px;
+    font-weight:680;
+  }
+  .lede{
+    max-width:820px;
+    color:var(--ink-2);
+    margin-bottom:0;
+    font-size:14px;
+  }
+  .titleblock{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    font-family:var(--mono);
+    font-size:9.5px;
+    line-height:1.35;
+  }
+  .titleblock div{
+    padding:8px 9px;
+    border-right:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    min-width:0;
+  }
+  .titleblock div:nth-child(2n){border-right:0}
+  .titleblock div:nth-last-child(-n+2){border-bottom:0}
+  .titleblock span{
+    display:block;
+    color:var(--muted);
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    font-size:8px;
+  }
+  .titleblock b{
+    display:block;
+    font-weight:600;
+    font-size:10px;
+    overflow-wrap:anywhere;
+  }
+  .tabs{
+    display:flex;
+    flex-wrap:wrap;
+    border:1px solid var(--line-strong);
+    border-top:0;
+  }
+  .tab{
+    flex:1 1 190px;
+    border:0;
+    border-right:1px solid var(--line-strong);
+    padding:12px 14px;
+    text-align:left;
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.02em;
+    background:var(--paper);
+  }
+  .tab:last-child{border-right:0}
+  .tab[aria-selected="true"]{
+    background:var(--inverse-bg);
+    color:var(--inverse-ink);
+  }
+  .tab .tab-no{
+    display:inline-block;
+    min-width:24px;
+    color:var(--muted);
+  }
+  .tab[aria-selected="true"] .tab-no{color:var(--inverse-tab-no)}
+  .toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+    border:1px solid var(--line);
+    border-top:0;
+    padding:9px 10px;
+    background:var(--surface-toolbar);
+  }
+  .toolbar-hint{
+    font-family:var(--mono);
+    font-size:10px;
+    color:var(--muted);
+    line-height:1.5;
+  }
+  .toolbar-hint b{color:var(--ink-2);font-weight:600}
+  .inspect-bar{
+    display:grid;
+    grid-template-columns:1.2fr 1.4fr 1.4fr .8fr;
+    border:1px solid var(--line);
+    border-top:0;
+    background:var(--paper);
+  }
+  .inspect-col{
+    padding:8px 10px;
+    border-right:1px solid var(--grid);
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  .inspect-col:last-child{border-right:0}
+  .inspect-label{
+    display:block;
+    font-family:var(--mono);
+    font-size:8px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:2px;
+  }
+  .inspect-col strong,
+  .inspect-col span:not(.inspect-label){
+    font-size:11px;
+    line-height:1.4;
+  }
+  .inspect-col strong{font-weight:650}
+  .view{
+    margin-top:16px;
+  }
+  .view-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:16px;
+    flex-wrap:wrap;
+    border:1px solid var(--line-strong);
+    border-top:3px solid var(--ink);
+    padding:12px 14px;
+    background:var(--paper);
+  }
+  .view-title-line{
+    display:flex;
+    align-items:baseline;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .view-no{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--blue);
+    letter-spacing:.08em;
+  }
+  h2{
+    font-size:19px;
+    margin:0;
+    line-height:1.25;
+  }
+  .view-sub{
+    margin:5px 0 0;
+    color:var(--muted);
+    font-size:12.5px;
+    max-width:880px;
+  }
+  .view-badges{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+    margin-top:8px;
+  }
+  .badge{
+    display:inline-block;
+    border:1px solid var(--line);
+    padding:2px 6px;
+    font-family:var(--mono);
+    font-size:9px;
+    color:var(--ink-2);
+    background:var(--paper);
+    white-space:nowrap;
+  }
+  .badge.blue{border-color:var(--blue);color:var(--blue)}
+  .badge.orange{border-color:var(--orange);color:var(--orange)}
+  .badge.red{border-color:var(--red);color:var(--red)}
+  .canvas-shell{
+    border:1px solid var(--line-strong);
+    border-top:0;
+    background:var(--paper);
+  }
+  .canvas-note{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+    padding:7px 10px;
+    border-bottom:1px solid var(--line);
+    font-family:var(--mono);
+    font-size:9.5px;
+    color:var(--muted);
+  }
+  .canvas-note b{color:var(--ink-2);font-weight:600}
+  .canvas-wrap{
+    width:100%;
+    max-width:100%;
+    overflow-x:auto;
+    overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+    background:var(--paper);
+  }
+  .diagram{
+    position:relative;
+    flex:none;
+    width:1240px;
+    background:var(--paper);
+    border-left:1px solid var(--grid);
+  }
+  .diagram::before,
+  .diagram::after{
+    content:"";
+    position:absolute;
+    width:18px;
+    height:18px;
+    border-color:var(--line);
+    border-style:solid;
+    z-index:0;
+    pointer-events:none;
+  }
+  .diagram::before{left:8px;top:8px;border-width:1px 0 0 1px}
+  .diagram::after{right:8px;bottom:8px;border-width:0 1px 1px 0}
+  .edges{
+    position:absolute;
+    left:0;
+    top:0;
+    width:100%;
+    height:100%;
+    z-index:1;
+    overflow:visible;
+    pointer-events:none;
+  }
+  .edge{
+    fill:none;
+    stroke:var(--line-strong);
+    stroke-width:1.5;
+    vector-effect:non-scaling-stroke;
+  }
+  .edge.control{stroke:var(--blue)}
+  .edge.future{stroke:var(--orange)}
+  .edge.hl{
+    stroke-width:2.7;
+  }
+  .edge.dim{opacity:.13}
+  .edge-label{
+    font-family:var(--mono);
+    font-size:9px;
+    fill:var(--ink-2);
+    paint-order:stroke;
+    stroke:var(--paper);
+    stroke-width:4px;
+    stroke-linejoin:round;
+    pointer-events:none;
+  }
+  .edge-label.control{fill:var(--blue)}
+  .edge-label.future{fill:var(--orange)}
+  .zone{
+    position:absolute;
+    z-index:2;
+    border:1px solid var(--line);
+    background:transparent;
+    pointer-events:none;
+  }
+  .zone.strong{border:2px solid var(--line-strong)}
+  .zone.core{border:2px solid var(--blue)}
+  .zone.adapter{border:2px solid var(--blue)}
+  .zone.future{border:2px solid var(--orange)}
+  .zone-label{
+    position:absolute;
+    top:-9px;
+    left:10px;
+    padding:0 6px;
+    background:var(--paper);
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.06em;
+    color:var(--ink-2);
+    white-space:nowrap;
+  }
+  .zone.core .zone-label{color:var(--blue)}
+  .zone.adapter .zone-label{color:var(--blue)}
+  .zone.future .zone-label{color:var(--orange)}
+  .node{
+    position:absolute;
+    z-index:3;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    padding:7px 8px;
+    overflow:hidden;
+    color:var(--ink);
+    background:var(--paper);
+    border:1px solid var(--line-strong);
+    cursor:pointer;
+    text-align:left;
+  }
+  .node:hover{background:var(--surface-hover)}
+  .node.external{background:var(--surface-external);border:2px solid var(--line-strong)}
+  .node.new{background:var(--blue-soft);border:2px solid var(--blue)}
+  .node.future{background:var(--orange-soft);border:2px solid var(--orange)}
+  .node.panel{background:var(--surface-panel)}
+  .node-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:6px;
+    min-height:12px;
+    font-family:var(--mono);
+    font-size:8px;
+    color:var(--muted);
+  }
+  .node-id{color:var(--muted);font-size:7.5px}
+  .tag{
+    display:inline-block;
+    border:1px solid currentColor;
+    padding:0 3px;
+    font-family:var(--mono);
+    font-size:8px;
+    line-height:1.45;
+    letter-spacing:.05em;
+    white-space:nowrap;
+  }
+  .tag.reuse{color:var(--muted)}
+  .tag.new{color:var(--blue)}
+  .tag.future{color:var(--orange)}
+  .tag.boundary{color:var(--ink)}
+  .tag.rule{color:var(--red)}
+  .node-title{
+    font-size:12.5px;
+    font-weight:660;
+    line-height:1.22;
+    margin-top:1px;
+  }
+  .node-path{
+    font-family:var(--mono);
+    font-size:9px;
+    line-height:1.35;
+    color:var(--blue);
+    overflow-wrap:anywhere;
+  }
+  .node-note{
+    font-size:10px;
+    line-height:1.35;
+    color:var(--ink-2);
+    overflow-wrap:anywhere;
+  }
+  .node-list{
+    display:grid;
+    gap:2px;
+    margin-top:3px;
+    min-height:0;
+  }
+  .node-list span{
+    display:block;
+    padding-top:2px;
+    border-top:1px solid var(--grid);
+    font-family:var(--mono);
+    font-size:8.5px;
+    line-height:1.35;
+    color:var(--ink-2);
+    overflow-wrap:anywhere;
+  }
+  .node.hl{outline:2px solid var(--blue);outline-offset:2px;background:var(--hl-soft)}
+  .node.dep{border-color:var(--blue);border-width:2px}
+  .node.dependent{border-left:4px solid var(--orange)}
+  .node.root{
+    background:var(--inverse-bg);
+    border-color:var(--inverse-bg);
+    color:var(--inverse-ink);
+  }
+  .node.root .node-top,
+  .node.root .node-id,
+  .node.root .node-path,
+  .node.root .node-note,
+  .node.root .node-list span{color:var(--inverse-muted);border-color:var(--inverse-line)}
+  .node.root .tag{border-color:var(--inverse-tag);color:var(--inverse-ink)}
+  .node.dim{opacity:.24}
+  .rulebox{
+    position:absolute;
+    z-index:3;
+    padding:8px 10px;
+    background:var(--paper);
+    border:1px solid var(--line-strong);
+    border-left:5px solid var(--blue);
+    font-size:10.5px;
+    line-height:1.45;
+    color:var(--ink-2);
+    overflow:hidden;
+  }
+  .rulebox b{
+    display:block;
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.08em;
+    color:var(--blue);
+    margin-bottom:3px;
+  }
+  .rulebox code{color:var(--ink)}
+  .stamp{
+    position:absolute;
+    z-index:3;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    padding:8px 10px;
+    border:2px solid var(--red);
+    color:var(--red);
+    background:var(--paper);
+    font-family:var(--mono);
+    font-size:9.5px;
+    line-height:1.5;
+    letter-spacing:.04em;
+  }
+  .stamp b{font-size:11px;letter-spacing:.1em}
+  .legend{
+    margin-top:22px;
+    border:1px solid var(--line-strong);
+  }
+  .section-title{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    gap:12px;
+    flex-wrap:wrap;
+    padding:9px 12px;
+    border-bottom:1px solid var(--line-strong);
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .section-title b{color:var(--ink);font-weight:600}
+  .legend-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  }
+  .legend-item{
+    display:flex;
+    align-items:flex-start;
+    gap:9px;
+    padding:10px 12px;
+    border-right:1px solid var(--grid);
+    border-bottom:1px solid var(--grid);
+    min-width:0;
+  }
+  .legend-item:last-child{border-right:0}
+  .legend-item b{display:block;font-size:11.5px;line-height:1.3}
+  .legend-item small{display:block;color:var(--muted);font-size:10px;line-height:1.35;margin-top:2px}
+  .swatch{
+    flex:none;
+    width:26px;
+    height:18px;
+    margin-top:1px;
+    border:1px solid var(--line-strong);
+    background:var(--paper);
+  }
+  .swatch.new{border:2px solid var(--blue);background:var(--blue-soft)}
+  .swatch.future{border:2px solid var(--orange);background:var(--orange-soft)}
+  .swatch.chg{border:2px dashed var(--change);background:var(--change-soft)}
+  .line-sample{
+    position:relative;
+    flex:none;
+    width:38px;
+    height:0;
+    margin-top:10px;
+    border-top:2px solid var(--line-strong);
+  }
+  .line-sample::after{
+    content:"";
+    position:absolute;
+    right:-1px;
+    top:-5px;
+    border-left:7px solid var(--line-strong);
+    border-top:4px solid transparent;
+    border-bottom:4px solid transparent;
+  }
+  .line-sample.control{border-color:var(--blue)}
+  .line-sample.control::after{border-left-color:var(--blue)}
+  .line-sample.future{border-color:var(--orange)}
+  .line-sample.future::after{border-left-color:var(--orange)}
+  .constraints{
+    margin-top:22px;
+  }
+  .constraint-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+    border-top:1px solid var(--line-strong);
+    border-left:1px solid var(--line-strong);
+  }
+  .constraint{
+    padding:11px 12px;
+    border-right:1px solid var(--line-strong);
+    border-bottom:1px solid var(--line-strong);
+    min-width:0;
+  }
+  .constraint .c-no{
+    font-family:var(--mono);
+    font-size:9px;
+    color:var(--blue);
+    letter-spacing:.08em;
+  }
+  .constraint b{
+    display:block;
+    margin:3px 0 3px;
+    font-size:12.5px;
+    line-height:1.35;
+  }
+  .constraint p{
+    margin:0;
+    font-size:11px;
+    line-height:1.5;
+    color:var(--muted);
+    overflow-wrap:anywhere;
+  }
+  .constraint code{
+    color:var(--ink-2);
+    background:var(--surface-code);
+    padding:0 2px;
+  }
+  .facts{
+    margin-top:22px;
+  }
+  .fact-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    border-top:1px solid var(--line-strong);
+    border-left:1px solid var(--line-strong);
+  }
+  .fact{
+    padding:11px 12px;
+    border-right:1px solid var(--line-strong);
+    border-bottom:1px solid var(--line-strong);
+    min-width:0;
+  }
+  .fact .n{
+    display:block;
+    font-family:var(--mono);
+    font-size:20px;
+    line-height:1.1;
+    color:var(--blue);
+    margin-bottom:3px;
+  }
+  .fact b{display:block;font-size:11.5px;line-height:1.35}
+  .fact span{display:block;color:var(--muted);font-size:10px;line-height:1.4;margin-top:2px}
+  .notes{
+    margin-top:22px;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+    border-top:1px solid var(--line-strong);
+    border-left:1px solid var(--line-strong);
+  }
+  .note-card{
+    padding:12px;
+    border-right:1px solid var(--line-strong);
+    border-bottom:1px solid var(--line-strong);
+    min-width:0;
+  }
+  .note-card h3{
+    font-size:12.5px;
+    margin-bottom:5px;
+  }
+  .note-card p{
+    font-size:11px;
+    line-height:1.55;
+    color:var(--muted);
+    margin:0;
+    overflow-wrap:anywhere;
+  }
+  .noscript{
+    margin:14px 0 0;
+    border:1px solid var(--red);
+    padding:10px 12px;
+    color:var(--red);
+    font-size:12px;
+  }
+  footer{
+    margin-top:26px;
+    border-top:2px solid var(--line-strong);
+    padding-top:12px;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:12px;
+    align-items:start;
+    font-size:11px;
+    color:var(--muted);
+  }
+  footer p{margin:0;max-width:880px}
+  .footer-mark{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.08em;
+    text-align:right;
+    white-space:nowrap;
+  }
+  /* ===== v1.1 change panel ===== */
+  .change-panel{
+    position:sticky;
+    top:0;
+    z-index:60;
+    background:var(--paper);
+    border-bottom:2px solid var(--line-strong);
+  }
+  .change-inner{
+    max-width:1320px;
+    margin:0 auto;
+    padding:8px 24px 9px;
+  }
+  .change-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .change-title{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    flex-wrap:wrap;
+    min-width:0;
+  }
+  .change-title b{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink);
+  }
+  .change-version{
+    background:var(--change);
+    color:var(--change-ink);
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:700;
+    line-height:1.55;
+    padding:0 5px;
+    letter-spacing:.06em;
+  }
+  .change-date{
+    font-family:var(--mono);
+    font-size:10px;
+    color:var(--muted);
+  }
+  .change-actions{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+    margin-left:auto;
+  }
+  .change-btn{
+    font-size:11px;
+    padding:5px 9px;
+    border-color:var(--line);
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .change-btn:hover{background:var(--btn-hover)}
+  .change-btn[aria-pressed="true"]{border-color:var(--change);color:var(--change)}
+  .change-list{
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:3px 16px;
+    margin:6px 0 0;
+    padding:0;
+    list-style:none;
+    font-size:10.5px;
+    line-height:1.4;
+    color:var(--ink-2);
+  }
+  .change-list li{
+    position:relative;
+    padding-left:10px;
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  .change-list li::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:.55em;
+    width:4px;
+    height:4px;
+    background:var(--change);
+  }
+  .change-list b{color:var(--ink);font-weight:650}
+  body.change-panel-collapsed .change-list{display:none}
+
+  /* ===== v1.1 change markers ===== */
+  .node.chg{outline:2px dashed var(--change);outline-offset:3px}
+  .node.chg.hl{outline:2px solid var(--blue)}
+  .edge.chg{stroke-dasharray:7 5}
+  .zone.chg{outline:2px dashed var(--change);outline-offset:4px}
+  .chg-badge{
+    display:inline-block;
+    border:1px solid var(--change);
+    background:var(--change-soft);
+    color:var(--change);
+    font-family:var(--mono);
+    font-size:8px;
+    line-height:1.4;
+    padding:0 4px;
+    letter-spacing:.05em;
+    white-space:nowrap;
+    vertical-align:middle;
+  }
+  .chg-note{
+    color:var(--change);
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.04em;
+  }
+  .edge-label.chg-note{fill:var(--change)}
+  body.changes-hidden .node.chg,
+  body.changes-hidden .zone.chg{outline:none}
+  body.changes-hidden .edge.chg{stroke-dasharray:none}
+  body.changes-hidden .chg-badge{display:none}
+  body.changes-hidden .chg-row{background:transparent}
+  body.changes-hidden .chg-row td:first-child{border-left-color:transparent}
+  body.changes-hidden .ledger-row.chg{background:transparent}
+  body.changes-hidden .ledger-row.chg td:first-child{border-left-color:transparent}
+
+  /* ===== deployment ===== */
+  .deploy{margin-top:22px}
+  .view,
+  .deploy,
+  .judgments,
+  .ledger,
+  .legend,
+  .constraints,
+  .facts,
+  .notes{scroll-margin-top:112px}
+  @media (max-width:760px){
+    .view,
+    .deploy,
+    .judgments,
+    .ledger,
+    .legend,
+    .constraints,
+    .facts,
+    .notes{scroll-margin-top:218px}
+  }
+  .deploy-strip{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);
+    align-items:stretch;
+    border:1px solid var(--line-strong);
+  }
+  .deploy-box{
+    padding:10px 12px;
+    min-width:0;
+  }
+  .deploy-box span{
+    display:block;
+    font-family:var(--mono);
+    font-size:8.5px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .deploy-box b{
+    display:block;
+    font-family:var(--mono);
+    font-size:12px;
+    line-height:1.35;
+    margin-top:2px;
+    color:var(--ink);
+    overflow-wrap:anywhere;
+  }
+  .deploy-box small{
+    display:block;
+    color:var(--ink-2);
+    font-size:10px;
+    line-height:1.4;
+    margin-top:2px;
+    overflow-wrap:anywhere;
+  }
+  .deploy-arrow{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0 9px;
+    border-left:1px solid var(--grid);
+    border-right:1px solid var(--grid);
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.04em;
+    color:var(--change);
+    background:var(--change-soft);
+    white-space:nowrap;
+  }
+  .table-scroll{
+    width:100%;
+    max-width:100%;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    border:1px solid var(--line-strong);
+  }
+  .deploy-table,
+  .ledger-table{
+    width:100%;
+    border-collapse:collapse;
+    min-width:760px;
+    font-size:11px;
+    background:var(--paper);
+  }
+  .deploy-table th,
+  .deploy-table td,
+  .ledger-table th,
+  .ledger-table td{
+    padding:8px 10px;
+    text-align:left;
+    vertical-align:top;
+    border-bottom:1px solid var(--grid);
+    border-right:1px solid var(--grid);
+    overflow-wrap:anywhere;
+  }
+  .deploy-table tr:last-child td,
+  .ledger-table tr:last-child td{border-bottom:0}
+  .deploy-table th:last-child,
+  .deploy-table td:last-child,
+  .ledger-table th:last-child,
+  .ledger-table td:last-child{border-right:0}
+  .deploy-table th,
+  .ledger-table th{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    background:var(--surface-toolbar);
+    border-bottom:1px solid var(--line-strong);
+    white-space:nowrap;
+  }
+  .deploy-table td:first-child,
+  .ledger-table td:first-child{font-weight:650;color:var(--ink);white-space:nowrap}
+  .deploy-table code{color:var(--ink-2);background:var(--surface-code);padding:0 2px}
+  .deploy-table .path{font-family:var(--mono);color:var(--blue);overflow-wrap:anywhere}
+  .deploy-table .note{color:var(--muted)}
+  .chg-row{background:var(--change-soft)}
+  .chg-row td:first-child{border-left:3px solid var(--change)}
+  .deploy-foot{
+    margin:0;
+    padding:8px 10px;
+    border:1px solid var(--line-strong);
+    border-top:0;
+    color:var(--muted);
+    font-size:10.5px;
+    line-height:1.5;
+  }
+
+  /* ===== architecture judgments ===== */
+  .judgments{margin-top:22px}
+  .verdict-bar{
+    border:1px solid var(--line-strong);
+    border-left:5px solid var(--change);
+    background:var(--change-soft);
+    padding:11px 13px;
+    font-size:12px;
+    line-height:1.55;
+    color:var(--ink-2);
+  }
+  .verdict-bar b{
+    display:block;
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--change);
+    margin-bottom:3px;
+  }
+  .verdict-bar strong{color:var(--ink)}
+  .judgment-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(330px,1fr));
+    border-top:1px solid var(--line-strong);
+    border-left:1px solid var(--line-strong);
+    margin-top:0;
+  }
+  .judgment{
+    padding:12px;
+    border-right:1px solid var(--line-strong);
+    border-bottom:1px solid var(--line-strong);
+    min-width:0;
+  }
+  .judgment .j-no{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.08em;
+    color:var(--blue);
+  }
+  .judgment h3{font-size:13px;line-height:1.3;margin:2px 0 5px}
+  .judgment p{
+    margin:0 0 5px;
+    font-size:11px;
+    line-height:1.55;
+    color:var(--muted);
+    overflow-wrap:anywhere;
+  }
+  .judgment p b{color:var(--ink-2)}
+  .judgment .verdict{
+    color:var(--ink);
+    border-top:1px dashed var(--line);
+    padding-top:5px;
+    margin-bottom:0;
+  }
+  .judgment .verdict b{
+    color:var(--change);
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.06em;
+  }
+
+  /* ===== change ledger ===== */
+  .ledger{margin-top:22px}
+  .ledger-table{min-width:720px}
+  .ledger-table td:first-child{font-family:var(--mono)}
+  .ledger-table td:nth-child(2),
+  .ledger-table th:nth-child(2){white-space:nowrap}
+  .ledger-row.chg{background:var(--change-soft)}
+  .ledger-row.chg td:first-child{border-left:3px solid var(--change)}
+  .ledger-table .state{font-family:var(--mono);font-size:9px;color:var(--muted);white-space:nowrap}
+  .ledger-row.chg .state{color:var(--change)}
+
+  @media (max-width:980px){
+    .change-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:760px){
+    .change-inner{padding:8px 12px 9px}
+    .change-actions{margin-left:0}
+    .change-list{grid-template-columns:1fr}
+    .deploy-strip{grid-template-columns:1fr}
+    .deploy-arrow{
+      justify-content:flex-start;
+      border-left:0;
+      border-right:0;
+      border-top:1px solid var(--grid);
+      border-bottom:1px solid var(--grid);
+      padding:4px 12px;
+    }
+  }
+  @media (max-width:980px){
+    .masthead{grid-template-columns:minmax(0,1fr) 240px}
+    .inspect-bar{grid-template-columns:1fr 1fr}
+    .inspect-col:nth-child(2){border-right:0}
+    .inspect-col:nth-child(-n+2){border-bottom:1px solid var(--grid)}
+  }
+  @media (max-width:760px){
+    .wrap{padding:12px 12px 36px}
+    .masthead{grid-template-columns:1fr}
+    .masthead-main{border-right:0;border-bottom:1px solid var(--line-strong);padding:18px 16px}
+    .titleblock{border-top:0}
+    .tab{flex-basis:100%;border-right:0;border-bottom:1px solid var(--line-strong)}
+    .tab:last-child{border-bottom:0}
+    .view-head{align-items:flex-start}
+    .inspect-bar{grid-template-columns:1fr}
+    .inspect-col{border-right:0;border-bottom:1px solid var(--grid)}
+    .inspect-col:last-child{border-bottom:0}
+    .legend-item{border-right:0}
+    footer{grid-template-columns:1fr}
+    .footer-mark{text-align:left;white-space:normal}
+  }
+  @media (max-width:430px){
+    body{font-size:14px}
+    .masthead-main{padding:16px 12px}
+    h1{font-size:26px}
+    .lede{font-size:12.5px}
+    .titleblock div{padding:7px}
+    .toolbar{padding:8px}
+    .toolbar-hint{font-size:9px}
+    .view-head{padding:10px 11px}
+    h2{font-size:17px}
+    .view-sub{font-size:11.5px}
+    .canvas-note{font-size:8.5px}
+    .change-title b{font-size:10px}
+    .change-list{font-size:10px}
+    .change-actions{width:100%}
+    .change-btn{flex:1 1 auto;padding:5px 6px}
+  }
+  @media print{
+    body{overflow:visible}
+    .change-panel{position:static;border-bottom:1px solid var(--line-strong)}
+    .change-actions{display:none !important}
+    body.change-panel-collapsed .change-list{display:grid}
+    .tabs,.toolbar,.inspect-bar,.canvas-note{display:none !important}
+    .canvas-wrap{overflow:visible}
+    .view[hidden]{display:block !important}
+    .view{margin-top:10px}
+  }
+</style>
+</head>
+<body>
+<div class="change-panel" id="changePanel">
+  <div class="change-inner">
+    <div class="change-head">
+      <div class="change-title">
+        <b>本次变更</b>
+        <span class="change-version">v1.1</span>
+        <span class="change-date">2026-11-29</span>
+        <span class="chg-note">交付规范 v1.1</span>
+      </div>
+      <div class="change-actions">
+        <button class="change-btn" id="themeToggle" type="button" aria-pressed="false" aria-label="切换深色与浅色主题">主题：浅色</button>
+        <button class="change-btn" id="toggleChanges" type="button" aria-pressed="false" aria-label="隐藏 v1.1 变更高亮">隐藏高亮</button>
+        <button class="change-btn" id="toggleChangePanel" type="button" aria-expanded="true" aria-controls="changeList">收起</button>
+      </div>
+    </div>
+    <ul class="change-list" id="changeList">
+      <li><b>主题与变更追踪：</b>新增深/浅主题（全部颜色走 CSS 变量）、v1.1 变更高亮/隐藏开关、底部变更台账。</li>
+      <li><b>部署落点：</b>补充工作目录、容器/进程、镜像、7863 端口、三个 bind mount、健康检查口径与回滚方式。</li>
+      <li><b>健康检查口径：</b>Compose 改为 <code>/panel/</code> 存活探针；<code>/healthz</code> 保留业务就绪语义，无可用账号时 503。</li>
+      <li><b>架构级判断：</b>新增分层与跨层调用、模块边界、状态权威源、生命周期、独立进程取舍的判断区。</li>
+    </ul>
+  </div>
+</div>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="masthead-main">
+      <div class="kicker">WORKBUDDY2API-PANEL / ARCHITECTURE SHEET / V1.1</div>
+      <h1>核心中转 + 内置平台适配器</h1>
+      <p class="lede">面向“平台无关核心中转 + 可插拔平台适配”的目标架构。方案 1 保持单二进制部署，用 <span class="mono">port.Adapter</span> 与 <span class="mono">Adapter Registry</span> 隔离平台实现，并为未来独立适配器进程预留同一套契约。v1.1 补齐主题、变更追踪、部署落点与架构级判断。</p>
+    </div>
+    <div class="titleblock" aria-label="图纸信息">
+      <div><span>DWG NO.</span><b>WB2A-ARCH-01</b></div>
+      <div><span>REV</span><b>1.1</b></div>
+      <div><span>BASE</span><b>73a7560</b></div>
+      <div><span>SCALE</span><b>NTS</b></div>
+      <div><span>MODE</span><b>单二进制兼容</b></div>
+      <div><span>DATE</span><b>2026-11-29</b></div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="架构视图">
+    <button class="tab" id="tab-current" type="button" role="tab" aria-selected="false" aria-controls="view-current" data-view-btn="current" tabindex="-1"><span class="tab-no">01</span> 现状单体</button>
+    <button class="tab" id="tab-target" type="button" role="tab" aria-selected="true" aria-controls="view-target" data-view-btn="target" tabindex="0"><span class="tab-no">02</span> 方案1目标 · 内置适配器</button>
+    <button class="tab" id="tab-future" type="button" role="tab" aria-selected="false" aria-controls="view-future" data-view-btn="future" tabindex="-1"><span class="tab-no">03</span> 未来独立进程</button>
+  </nav>
+
+  <div class="toolbar">
+    <div class="toolbar-hint"><b>操作：</b>点击节点高亮其依赖边界 · Tab 聚焦 · Enter / Space 选择 · Esc 重置 · 手机可横向滚动图面</div>
+    <button id="resetHighlight" type="button" aria-label="重置所有节点高亮">重置高亮</button>
+  </div>
+
+  <div class="inspect-bar" id="inspectBar" aria-live="polite">
+    <div class="inspect-col"><span class="inspect-label">SELECTED</span><strong id="inspectName">—</strong></div>
+    <div class="inspect-col"><span class="inspect-label">DIRECT DEPENDENCIES</span><span id="inspectDeps">—</span></div>
+    <div class="inspect-col"><span class="inspect-label">DEPENDENTS</span><span id="inspectRev">—</span></div>
+    <div class="inspect-col"><span class="inspect-label">STATUS</span><span id="inspectStatus">未选择</span></div>
+  </div>
+
+  <noscript><p class="noscript">本页需要 JavaScript 才能切换视图与高亮节点；静态架构内容仍可阅读。</p></noscript>
+
+  <!-- ======================================================================
+       01 现状单体
+       ====================================================================== -->
+  <section class="view" id="view-current" role="tabpanel" aria-labelledby="tab-current" hidden>
+    <div class="view-head">
+      <div>
+        <div class="view-title-line"><span class="view-no">01 / CURRENT</span><h2>现状单体：server 直接依赖 pool / upstream</h2></div>
+        <p class="view-sub">单进程、单镜像。管理面板与 WorkBuddy 上游 client 编译期耦合；没有 Adapter / Registry 边界，替换平台需要改核心。</p>
+        <div class="view-badges">
+          <span class="badge">internal/server → internal/pool → internal/upstream</span>
+          <span class="badge">panel 直接读 pool / upstream</span>
+          <span class="badge red">无 Adapter / Registry</span>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-shell">
+      <div class="canvas-note"><span><b>图 01</b> · 现状依赖链（仅示意主要路径，省略全部 HTTP 细节）</span><span>横向滚动查看全图 →</span></div>
+      <div class="canvas-wrap" tabindex="0" aria-label="现状单体架构图，可横向滚动">
+        <div class="diagram" style="height:760px">
+
+          <div class="zone strong" style="left:220px;top:36px;width:760px;height:640px">
+            <span class="zone-label">DOCKER · 单二进制边界 · wb2api :7863</span>
+          </div>
+
+          <svg class="edges" viewBox="0 0 1240 760" aria-hidden="true">
+            <path class="edge data" d="M194 235 H214 V136 H244" data-from="c-clients" data-to="c-http" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="200" y="186">HTTPS / SSE</text>
+
+            <path class="edge data" d="M394 176 V206" data-from="c-http" data-to="c-model" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M394 286 V308" data-from="c-model" data-to="c-pool" marker-end="url(#arrow-data)"/>
+            <path class="edge control" d="M544 353 H564 V276 H584" data-from="c-pool" data-to="c-upstream" marker-end="url(#arrow-control)"/>
+
+            <path class="edge data" d="M844 276 H920 V330 H1010" data-from="c-upstream" data-to="c-external" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="900" y="322">HTTPS · WorkBuddy</text>
+
+            <path class="edge control" d="M714 176 V206" data-from="c-panel" data-to="c-upstream" marker-end="url(#arrow-control)"/>
+            <text class="edge-label control" x="720" y="194">共享 client</text>
+
+            <path class="edge control" d="M584 136 H570 V353 H544" data-from="c-panel" data-to="c-pool" marker-end="url(#arrow-control)"/>
+
+            <path class="edge control" d="M714 376 V346" data-from="c-maint" data-to="c-upstream" marker-end="url(#arrow-control)"/>
+            <text class="edge-label control" x="720" y="364">scheduler</text>
+
+            <path class="edge data" d="M844 320 H860 V539 H844" data-from="c-upstream" data-to="c-auths" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="866" y="440">读凭证</text>
+
+            <path class="edge data" d="M244 353 H232 V619 H244" data-from="c-pool" data-to="c-state" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="238" y="530">state</text>
+
+            <path class="edge data" d="M544 136 H560 V485 H544" data-from="c-http" data-to="c-recoders" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="546" y="420">events</text>
+          </svg>
+
+          <div class="node external" style="left:24px;top:180px;width:170px;height:110px" data-node="c-clients" data-depends="c-http" tabindex="0" role="button" aria-label="OpenAI 与 Anthropic 客户端">
+            <div class="node-top"><span class="tag boundary">EXTERNAL</span><span class="node-id">c-clients</span></div>
+            <div class="node-title">OpenAI/Anthropic 客户端</div>
+            <div class="node-path">HTTPS / SSE</div>
+            <div class="node-note">/v1/chat/completions<br>/v1/search/messages</div>
+          </div>
+
+          <div class="node" style="left:244px;top:96px;width:300px;height:80px" data-node="c-http" data-depends="c-model,c-recoders" tabindex="0" role="button" aria-label="核心 HTTP 与 OpenAI 兼容层">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-http</span></div>
+            <div class="node-title">核心 HTTP/OpenAI 兼容层</div>
+            <div class="node-path">internal/server</div>
+            <div class="node-note">鉴权 / SSE / /v1/models；直接调用 pool</div>
+          </div>
+
+          <div class="node" style="left:244px;top:206px;width:300px;height:80px" data-node="c-model" data-depends="c-pool" tabindex="0" role="button" aria-label="模型解析">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-model</span></div>
+            <div class="node-title">模型解析</div>
+            <div class="node-path">internal/server/resolve_model.go</div>
+            <div class="node-note">cn:/global: 前缀；owned_by=workbuddy</div>
+          </div>
+
+          <div class="node" style="left:244px;top:308px;width:300px;height:90px" data-node="c-pool" data-depends="c-upstream,c-state" tabindex="0" role="button" aria-label="账号池、路由、租约、会话">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-pool</span></div>
+            <div class="node-title">账号池/路由/租约/会话</div>
+            <div class="node-path">internal/pool</div>
+            <div class="node-note">选号 / 冷却 / 熔断 / 在途 / sticky</div>
+          </div>
+
+          <div class="node panel" style="left:584px;top:96px;width:260px;height:80px" data-node="c-panel" data-depends="c-pool,c-upstream" tabindex="0" role="button" aria-label="管理面板">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-panel</span></div>
+            <div class="node-title">管理面板</div>
+            <div class="node-path">internal/panel · 4× embed</div>
+            <div class="node-note">41 条 API；直接读 pool / upstream</div>
+          </div>
+
+          <div class="node" style="left:584px;top:206px;width:260px;height:140px" data-node="c-upstream" data-depends="c-external,c-auths,c-recoders" tabindex="0" role="button" aria-label="WorkBuddy 上游客户端">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-upstream</span></div>
+            <div class="node-title">WorkBuddy upstream client</div>
+            <div class="node-path">internal/upstream · 约 10,291 行</div>
+            <div class="node-note">协议 / OAuth / 签到 / 任务；无平台抽象边界</div>
+          </div>
+
+          <div class="node" style="left:584px;top:376px;width:260px;height:90px" data-node="c-maint" data-depends="c-upstream,c-auths" tabindex="0" role="button" aria-label="调度与维护任务">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-maint</span></div>
+            <div class="node-title">调度 / 维护任务</div>
+            <div class="node-path">internal/scheduler + panel/tasks</div>
+            <div class="node-note">签到 / 保活 / 旅行 / 活跃 / 成长任务</div>
+          </div>
+
+          <div class="node" style="left:244px;top:440px;width:300px;height:90px" data-node="c-recoders" data-depends="" tabindex="0" role="button" aria-label="用量、请求日志、积分账本">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-recoders</span></div>
+            <div class="node-title">usage/reqlog/credithist</div>
+            <div class="node-path">internal/usage · internal/reqlog · internal/credithist</div>
+            <div class="node-note">请求指标 / JSONL 归档 / 积分变动</div>
+          </div>
+
+          <div class="node" style="left:584px;top:500px;width:260px;height:78px" data-node="c-auths" data-depends="" tabindex="0" role="button" aria-label="认证凭证">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-auths</span></div>
+            <div class="node-title">auths 凭证</div>
+            <div class="node-path">auths/workbuddy-*.json</div>
+            <div class="node-note">access / refresh / device token</div>
+          </div>
+
+          <div class="node" style="left:244px;top:580px;width:300px;height:78px" data-node="c-state" data-depends="" tabindex="0" role="button" aria-label="状态文件与 Redis">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">c-state</span></div>
+            <div class="node-title">state.json/Redis</div>
+            <div class="node-path">data/state.json · upstash（可选）</div>
+            <div class="node-note">v1 结构；单平台</div>
+          </div>
+
+          <div class="stamp" style="left:584px;top:590px;width:260px;height:60px" aria-hidden="true">
+            <b>NO ADAPTER / REGISTRY</b>
+            <span>panel 与 upstream 编译期耦合</span>
+            <span>核心无法替换平台</span>
+          </div>
+
+          <div class="node external" style="left:1010px;top:240px;width:200px;height:180px" data-node="c-external" data-depends="" tabindex="0" role="button" aria-label="WorkBuddy 上游">
+            <div class="node-top"><span class="tag boundary">EXTERNAL</span><span class="node-id">c-external</span></div>
+            <div class="node-title">WorkBuddy upstream</div>
+            <div class="node-path">CN · global</div>
+            <div class="node-list">
+              <span>copilot.tencent.com</span>
+              <span>www.workbuddy.ai</span>
+              <span>CN / global 双域</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       02 方案1目标
+       ====================================================================== -->
+  <section class="view" id="view-target" role="tabpanel" aria-labelledby="tab-target">
+    <div class="view-head">
+      <div>
+        <div class="view-title-line"><span class="view-no">02 / TARGET</span><h2>方案1目标：核心 + 内置 WorkBuddy Adapter</h2></div>
+        <p class="view-sub">单二进制部署不变。核心只依赖 <span class="mono">port.Adapter</span>；WorkBuddy 实现内置在 <span class="mono">internal/adapters/workbuddy</span>；旧 API 与旧模型协议作为兼容面保留。</p>
+        <div class="view-badges">
+          <span class="badge blue">新增边界：port.Adapter + Registry</span>
+          <span class="badge">Docker 单二进制边界</span>
+          <span class="badge">单进程 · 单镜像 · 单版本</span>
+          <span class="badge red">core 禁止 import platform</span>
+          <span class="badge">回滚 = 换回旧二进制</span>
+          <span class="chg-badge">v1.1 标注：部署落点 / 健康检查口径</span>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-shell">
+      <div class="canvas-note"><span><b>图 02</b> · 目标依赖方向：clients → core → port.Adapter → WorkBuddy Adapter → upstream</span><span>横向滚动查看全图 →</span></div>
+      <div class="canvas-wrap" tabindex="0" aria-label="方案1目标架构图，可横向滚动">
+        <div class="diagram" style="height:880px">
+
+          <div class="zone strong chg" style="left:220px;top:36px;width:760px;height:820px" title="v1.1：部署落点容器边界 workbuddy2api :7863">
+            <span class="zone-label">DOCKER · 单二进制边界 · wb2api :7863 <span class="chg-note">v1.1 部署落点</span></span>
+          </div>
+
+          <svg class="edges" viewBox="0 0 1240 880" aria-hidden="true">
+            <path class="edge data" d="M194 245 H214 V144 H244" data-from="t-clients" data-to="t-http" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="198" y="190">HTTPS / SSE</text>
+
+            <path class="edge data" d="M394 192 V218" data-from="t-http" data-to="t-model" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M394 310 V328" data-from="t-model" data-to="t-pool" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M394 428 V454" data-from="t-pool" data-to="t-registry" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M394 532 V558" data-from="t-registry" data-to="t-port" marker-end="url(#arrow-data)"/>
+
+            <path class="edge control" d="M544 598 H572 V491 H584" data-from="t-port" data-to="t-adapter" marker-end="url(#arrow-control)"/>
+
+            <path class="edge data" d="M714 554 V584" data-from="t-adapter" data-to="t-upstream" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M844 656 H920 V423 H1010" data-from="t-upstream" data-to="t-external" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="900" y="414">HTTPS · WorkBuddy</text>
+
+            <path class="edge control" d="M584 184 H558 V493 H544" data-from="t-panel" data-to="t-registry" marker-end="url(#arrow-control)"/>
+            <text class="edge-label control" x="546" y="286">capabilities</text>
+
+            <path class="edge control" d="M584 250 H566 V378 H544" data-from="t-panel" data-to="t-pool" marker-end="url(#arrow-control)"/>
+
+            <path class="edge data" d="M714 300 V272" data-from="t-recoders" data-to="t-panel" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="720" y="288">read</text>
+
+            <path class="edge data" d="M544 168 H560 V348 H584" data-from="t-http" data-to="t-recoders" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="562" y="258">events</text>
+
+            <path class="edge data" d="M544 378 H566 V364 H584" data-from="t-pool" data-to="t-recoders" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="546" y="354">usage</text>
+
+            <path class="edge data chg" d="M244 378 H232 V798 H244" data-from="t-pool" data-to="t-state" marker-end="url(#arrow-data)">
+              <title>v1.1 部署落点：state 持久化到 ./data → /app/data</title>
+            </path>
+            <text class="edge-label" x="238" y="610">state</text>
+            <text class="edge-label chg-note" x="238" y="622">v1.1 卷落点</text>
+
+            <path class="edge data chg" d="M844 799 H860 V700 H844" data-from="t-auths" data-to="t-upstream" marker-end="url(#arrow-data)">
+              <title>v1.1 部署落点：凭证持久化到 ./auths → /app/auths</title>
+            </path>
+            <text class="edge-label" x="866" y="746">read</text>
+            <text class="edge-label chg-note" x="866" y="758">v1.1 卷落点</text>
+          </svg>
+
+          <div class="node external" style="left:24px;top:170px;width:170px;height:150px" data-node="t-clients" data-depends="t-http" tabindex="0" role="button" aria-label="OpenAI 与 Anthropic 客户端">
+            <div class="node-top"><span class="tag boundary">EXTERNAL</span><span class="node-id">t-clients</span></div>
+            <div class="node-title">OpenAI/Anthropic 客户端</div>
+            <div class="node-path">HTTPS / SSE</div>
+            <div class="node-list">
+              <span>POST /v1/chat/completions</span>
+              <span>POST /v1/search/messages</span>
+              <span>GET /v1/models</span>
+            </div>
+          </div>
+
+          <div class="node chg" style="left:244px;top:96px;width:300px;height:96px" data-node="t-http" data-depends="t-model,t-recoders" tabindex="0" role="button" aria-label="核心 HTTP 与 OpenAI 兼容层" title="v1.1：/healthz 保留业务就绪语义，无可用账号返回 503">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-http</span></div>
+            <div class="node-title">核心 HTTP/OpenAI 兼容层</div>
+            <div class="node-path">internal/server</div>
+            <div class="node-note">鉴权 / SSE / 错误响应；<b>/healthz</b> 业务就绪（无可用账号 503）</div>
+          </div>
+
+          <div class="node" style="left:244px;top:218px;width:300px;height:92px" data-node="t-model" data-depends="t-pool" tabindex="0" role="button" aria-label="模型解析">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-model</span></div>
+            <div class="node-title">模型解析</div>
+            <div class="node-path">internal/server/resolve_model.go</div>
+            <div class="node-note">cn:/global: 别名 + platform/selector；owned_by=workbuddy 不变</div>
+          </div>
+
+          <div class="node" style="left:244px;top:328px;width:300px;height:100px" data-node="t-pool" data-depends="t-registry,t-state" tabindex="0" role="button" aria-label="账号池、路由、租约、会话">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-pool</span></div>
+            <div class="node-title">账号池/路由/租约/会话</div>
+            <div class="node-path">internal/pool</div>
+            <div class="node-note">选号 / 冷却 / 熔断 / 在途 / sticky；账号键按 platform 命名空间</div>
+          </div>
+
+          <div class="node new" style="left:244px;top:454px;width:300px;height:78px" data-node="t-registry" data-depends="t-port" tabindex="0" role="button" aria-label="Adapter Registry">
+            <div class="node-top"><span class="tag new">NEW</span><span class="node-id">t-registry</span></div>
+            <div class="node-title">Adapter Registry</div>
+            <div class="node-path">internal/adapter/registry.go</div>
+            <div class="node-note">按 platform 查找 · 能力位 / 健康态 / 版本</div>
+          </div>
+
+          <div class="node new" style="left:244px;top:558px;width:300px;height:80px" data-node="t-port" data-depends="t-adapter" tabindex="0" role="button" aria-label="port.Adapter 接口">
+            <div class="node-top"><span class="tag new">NEW</span><span class="node-id">t-port</span></div>
+            <div class="node-title">port.Adapter</div>
+            <div class="node-path">internal/port</div>
+            <div class="node-note">Go interface；只暴露 DTO / 错误契约，不泄露平台类型</div>
+          </div>
+
+          <div class="node panel chg" style="left:584px;top:96px;width:260px;height:176px" data-node="t-panel" data-depends="t-registry,t-pool,t-recoders" tabindex="0" role="button" aria-label="管理面板与能力位" title="v1.1：Compose 存活探针 GET /panel/">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-panel</span></div>
+            <div class="node-title">管理面板与能力位</div>
+            <div class="node-path">internal/panel</div>
+            <div class="node-list">
+              <span>4 个 go:embed 静态资源</span>
+              <span>41 条 /panel/api/* · legacy facade</span>
+              <span>meta + capabilities 驱动 UI</span>
+              <span class="chg-note">v1.1 · Compose liveness GET /panel/</span>
+            </div>
+          </div>
+
+          <div class="node" style="left:584px;top:300px;width:260px;height:96px" data-node="t-recoders" data-depends="" tabindex="0" role="button" aria-label="用量、请求日志、积分账本">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-recoders</span></div>
+            <div class="node-title">usage/reqlog/credithist</div>
+            <div class="node-path">internal/usage · internal/reqlog · internal/credithist</div>
+            <div class="node-note">事件按 platform 命名空间；面板只读展示</div>
+          </div>
+
+          <div class="node new" style="left:584px;top:428px;width:260px;height:126px" data-node="t-adapter" data-depends="t-upstream" tabindex="0" role="button" aria-label="WorkBuddy Adapter">
+            <div class="node-top"><span class="tag new">NEW</span><span class="node-id">t-adapter</span></div>
+            <div class="node-title">WorkBuddy Adapter</div>
+            <div class="node-path">internal/adapters/workbuddy</div>
+            <div class="node-note">实现 port.Adapter；登录 / 任务 / 积分 / 模型目录 / 错误归一</div>
+          </div>
+
+          <div class="node" style="left:584px;top:584px;width:260px;height:144px" data-node="t-upstream" data-depends="t-external,t-auths,t-recoders" tabindex="0" role="button" aria-label="WorkBuddy 上游、认证、维护">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-upstream</span></div>
+            <div class="node-title">WorkBuddy upstream/auth/maintenance</div>
+            <div class="node-path">internal/upstream + login/import/tasks</div>
+            <div class="node-note">协议 / OAuth / 签到保活 / 任务；约 10,291 行，迁入适配器侧</div>
+          </div>
+
+          <div class="node chg" style="left:584px;top:754px;width:260px;height:90px" data-node="t-auths" data-depends="" tabindex="0" role="button" aria-label="认证凭证" title="v1.1：bind mount ./auths → /app/auths">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-auths</span></div>
+            <div class="node-title">auths 凭证</div>
+            <div class="node-path">auths/workbuddy-*.json</div>
+            <div class="node-note">旧版 glob 不变；由适配器读写 · <b>./auths → /app/auths</b></div>
+          </div>
+
+          <div class="node chg" style="left:244px;top:758px;width:300px;height:80px" data-node="t-state" data-depends="" tabindex="0" role="button" aria-label="状态文件与 Redis" title="v1.1：bind mount ./data → /app/data">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-state</span></div>
+            <div class="node-title">state.json/Redis</div>
+            <div class="node-path">data/state.json · upstash（可选）</div>
+            <div class="node-note">单平台 state v1 不迁移 · <b>./data → /app/data</b></div>
+          </div>
+
+          <div class="rulebox" style="left:244px;top:652px;width:600px;height:90px" role="note" aria-label="边界规则">
+            <b>BOUNDARY RULES</b>
+            <div><code>core 禁止 import platform</code>：核心编译依赖只允许指向 <code>internal/port</code>，不得 import <code>internal/upstream</code> 或 <code>internal/adapters/*</code>。</div>
+            <div><code>config.json</code>：新键优先、旧键兼容；回滚 = 换回旧二进制，不迁移 state。</div>
+          </div>
+
+          <div class="node external" style="left:1010px;top:328px;width:200px;height:190px" data-node="t-external" data-depends="" tabindex="0" role="button" aria-label="WorkBuddy 上游">
+            <div class="node-top"><span class="tag boundary">EXTERNAL</span><span class="node-id">t-external</span></div>
+            <div class="node-title">WorkBuddy upstream</div>
+            <div class="node-path">CN / global</div>
+            <div class="node-list">
+              <span>copilot.tencent.com</span>
+              <span>www.workbuddy.ai</span>
+              <span>协议细节留在适配器侧</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       03 未来独立进程
+       ====================================================================== -->
+  <section class="view" id="view-future" role="tabpanel" aria-labelledby="tab-future" hidden>
+    <div class="view-head">
+      <div>
+        <div class="view-title-line"><span class="view-no">03 / FUTURE</span><h2>未来独立进程：core 通过统一协议连接 adapter</h2></div>
+        <p class="view-sub">当出现第二个真实平台、适配器需要独立发版/回滚，或需要故障隔离时，把内置适配器替换成独立进程；核心契约不变。传输契约：<span class="mono">gRPC/HTTP + mTLS/token + deadline/backpressure</span>；凭证归适配器。</p>
+        <div class="view-badges">
+          <span class="badge orange">gRPC/HTTP + mTLS/token</span>
+          <span class="badge orange">deadline/backpressure</span>
+          <span class="badge orange">凭证归适配器</span>
+          <span class="badge">独立镜像 / 独立回滚</span>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-shell">
+      <div class="canvas-note"><span><b>图 03</b> · 进程边界：core 只持有 DTO / 路由 / 会话；平台凭证与协议留在 adapter 进程</span><span>横向滚动查看全图 →</span></div>
+      <div class="canvas-wrap" tabindex="0" aria-label="未来独立进程架构图，可横向滚动">
+        <div class="diagram" style="height:760px">
+
+          <div class="zone core" style="left:220px;top:36px;width:560px;height:660px">
+            <span class="zone-label">CORE · 单二进制 / 单容器</span>
+          </div>
+          <div class="zone future" style="left:800px;top:36px;width:220px;height:660px">
+            <span class="zone-label">ADAPTER PROCESSES · 独立镜像 / 独立回滚</span>
+          </div>
+
+          <svg class="edges" viewBox="0 0 1240 760" aria-hidden="true">
+            <path class="edge data" d="M194 250 H214 V138 H244" data-from="f-clients" data-to="f-http" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="198" y="194">HTTPS / SSE</text>
+
+            <path class="edge data" d="M394 180 V214" data-from="f-http" data-to="f-model" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M394 290 V324" data-from="f-model" data-to="f-pool" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M394 418 V452" data-from="f-pool" data-to="f-registry" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M394 530 V564" data-from="f-registry" data-to="f-rpc" marker-end="url(#arrow-data)"/>
+
+            <path class="edge control" d="M548 151 H536 V491 H524" data-from="f-panel" data-to="f-registry" marker-end="url(#arrow-control)"/>
+            <text class="edge-label control" x="538" y="300">capabilities</text>
+
+            <path class="edge data" d="M652 206 V236" data-from="f-panel" data-to="f-recoders" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="658" y="224">read</text>
+
+            <path class="edge data" d="M524 371 H536 V405 H548" data-from="f-pool" data-to="f-state" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="538" y="392">state</text>
+
+            <path class="edge future" d="M524 606 H780 V205 H820" data-from="f-rpc" data-to="f-wb-adapter" marker-end="url(#arrow-future)"/>
+            <text class="edge-label future" x="604" y="598">gRPC/HTTP + mTLS/token</text>
+
+            <path class="edge future" d="M524 630 H790 V505 H820" data-from="f-rpc" data-to="f-other-adapter" marker-end="url(#arrow-future)"/>
+            <text class="edge-label future" x="604" y="648">deadline/backpressure</text>
+
+            <path class="edge data" d="M1000 205 H1040" data-from="f-wb-adapter" data-to="f-wb-upstream" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="1004" y="196">HTTPS</text>
+
+            <path class="edge data" d="M1000 505 H1040" data-from="f-other-adapter" data-to="f-other-upstream" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="1004" y="496">HTTPS</text>
+          </svg>
+
+          <div class="node external" style="left:24px;top:180px;width:170px;height:140px" data-node="f-clients" data-depends="f-http" tabindex="0" role="button" aria-label="OpenAI 与 Anthropic 客户端">
+            <div class="node-top"><span class="tag boundary">EXTERNAL</span><span class="node-id">f-clients</span></div>
+            <div class="node-title">OpenAI/Anthropic 客户端</div>
+            <div class="node-path">HTTPS / SSE</div>
+            <div class="node-note">/v1/chat/completions<br>/v1/search/messages<br>/v1/models</div>
+          </div>
+
+          <div class="node" style="left:244px;top:96px;width:280px;height:84px" data-node="f-http" data-depends="f-model" tabindex="0" role="button" aria-label="核心 HTTP 与 OpenAI 兼容层">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">f-http</span></div>
+            <div class="node-title">核心 HTTP/OpenAI 兼容层</div>
+            <div class="node-path">internal/server</div>
+            <div class="node-note">OpenAI 兼容入口；不感知平台协议</div>
+          </div>
+
+          <div class="node" style="left:244px;top:214px;width:280px;height:76px" data-node="f-model" data-depends="f-pool" tabindex="0" role="button" aria-label="模型解析与平台选择">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">f-model</span></div>
+            <div class="node-title">模型解析 + platform selector</div>
+            <div class="node-path">internal/server/resolve_model.go</div>
+            <div class="node-note">cn:/global: 别名保留；新平台走注册表</div>
+          </div>
+
+          <div class="node" style="left:244px;top:324px;width:280px;height:94px" data-node="f-pool" data-depends="f-registry,f-state" tabindex="0" role="button" aria-label="账号池、路由、租约、会话">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">f-pool</span></div>
+            <div class="node-title">账号池/路由/租约/会话</div>
+            <div class="node-path">internal/pool</div>
+            <div class="node-note">通用账号键 + 平台命名空间；会话粘性留在 core</div>
+          </div>
+
+          <div class="node new" style="left:244px;top:452px;width:280px;height:78px" data-node="f-registry" data-depends="f-rpc" tabindex="0" role="button" aria-label="Adapter Registry 与客户端池">
+            <div class="node-top"><span class="tag new">NEW</span><span class="node-id">f-registry</span></div>
+            <div class="node-title">Adapter Registry / Client Pool</div>
+            <div class="node-path">internal/adapter/registry.go</div>
+            <div class="node-note">按 platform 发现 / 健康 / 版本 / 能力位</div>
+          </div>
+
+          <div class="node new" style="left:244px;top:564px;width:280px;height:84px" data-node="f-rpc" data-depends="f-wb-adapter,f-other-adapter" tabindex="0" role="button" aria-label="gRPC 或 HTTP 客户端">
+            <div class="node-top"><span class="tag new">NEW</span><span class="node-id">f-rpc</span></div>
+            <div class="node-title">gRPC/HTTP Client</div>
+            <div class="node-path">internal/adapter/client</div>
+            <div class="node-note">mTLS/token · deadline/backpressure · 重试与熔断</div>
+          </div>
+
+          <div class="node panel" style="left:548px;top:96px;width:208px;height:110px" data-node="f-panel" data-depends="f-registry,f-recoders" tabindex="0" role="button" aria-label="管理面板与能力位">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">f-panel</span></div>
+            <div class="node-title">管理面板与能力位</div>
+            <div class="node-path">internal/panel</div>
+            <div class="node-note">legacy facade + meta；按 adapter 能力渲染</div>
+          </div>
+
+          <div class="node" style="left:548px;top:236px;width:208px;height:94px" data-node="f-recoders" data-depends="" tabindex="0" role="button" aria-label="用量、请求日志、积分账本">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">f-recoders</span></div>
+            <div class="node-title">usage/reqlog/credithist</div>
+            <div class="node-path">internal/usage · reqlog · credithist</div>
+            <div class="node-note">平台维度聚合；不持有平台凭证</div>
+          </div>
+
+          <div class="node" style="left:548px;top:360px;width:208px;height:90px" data-node="f-state" data-depends="" tabindex="0" role="button" aria-label="状态文件与 Redis">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">f-state</span></div>
+            <div class="node-title">state.json/Redis</div>
+            <div class="node-path">data/state.json · upstash（可选）</div>
+            <div class="node-note">单平台 v1 不迁移；新平台独立命名空间</div>
+          </div>
+
+          <div class="rulebox" style="left:548px;top:466px;width:208px;height:120px" role="note" aria-label="核心边界规则">
+            <b>CORE RULE</b>
+            <div>core 不 import 任何平台包；只通过 <code>port.Adapter</code> DTO / 错误契约交互。</div>
+            <div>适配器故障按平台熔断；<code>deadline</code> / <code>backpressure</code> 由 core 统一施加。</div>
+          </div>
+
+          <div class="node future" style="left:820px;top:80px;width:180px;height:250px" data-node="f-wb-adapter" data-depends="f-wb-upstream" tabindex="0" role="button" aria-label="adapter-workbuddy 独立进程">
+            <div class="node-top"><span class="tag future">FUTURE</span><span class="node-id">f-wb-adapter</span></div>
+            <div class="node-title">adapter-workbuddy</div>
+            <div class="node-path">独立进程 / 独立镜像</div>
+            <div class="node-list">
+              <span>WorkBuddy Adapter</span>
+              <span>auths/workbuddy-*.json</span>
+              <span>凭证归适配器</span>
+              <span>upstream/auth/maintenance</span>
+            </div>
+          </div>
+
+          <div class="node future" style="left:820px;top:380px;width:180px;height:250px" data-node="f-other-adapter" data-depends="f-other-upstream" tabindex="0" role="button" aria-label="adapter-other 独立进程">
+            <div class="node-top"><span class="tag future">FUTURE</span><span class="node-id">f-other-adapter</span></div>
+            <div class="node-title">adapter-other</div>
+            <div class="node-path">独立进程 / 独立镜像</div>
+            <div class="node-list">
+              <span>Other Adapter</span>
+              <span>credentials</span>
+              <span>凭证归适配器</span>
+              <span>upstream/auth</span>
+            </div>
+          </div>
+
+          <div class="node external" style="left:1040px;top:100px;width:180px;height:140px" data-node="f-wb-upstream" data-depends="" tabindex="0" role="button" aria-label="WorkBuddy 上游">
+            <div class="node-top"><span class="tag boundary">EXTERNAL</span><span class="node-id">f-wb-upstream</span></div>
+            <div class="node-title">WorkBuddy upstream</div>
+            <div class="node-path">CN / global</div>
+            <div class="node-note">copilot.tencent.com<br>www.workbuddy.ai</div>
+          </div>
+
+          <div class="node external" style="left:1040px;top:410px;width:180px;height:140px" data-node="f-other-upstream" data-depends="" tabindex="0" role="button" aria-label="其他平台上游">
+            <div class="node-top"><span class="tag boundary">EXTERNAL</span><span class="node-id">f-other-upstream</span></div>
+            <div class="node-title">Other upstream</div>
+            <div class="node-path">平台自有协议</div>
+            <div class="node-note">由 adapter-other 实现；core 不感知</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       部署落点 v1.1
+       ====================================================================== -->
+  <section class="deploy" id="deployment" aria-label="部署落点">
+    <div class="section-title"><span><b>DEPLOYMENT</b> / 部署落点 · v1.1</span><span>workbuddy2api-refactor/ · docker compose</span></div>
+    <div class="deploy-strip">
+      <div class="deploy-box"><span>HOST / WORKDIR</span><b>workbuddy2api-refactor/</b><small>docker-compose.yml · Dockerfile；相对路径基准</small></div>
+      <div class="deploy-arrow">BIND →</div>
+      <div class="deploy-box"><span>CONTAINER / PROCESS</span><b>workbuddy2api</b><small>service wb2api · image workbuddy2api-refactor-wb2api</small></div>
+      <div class="deploy-arrow">PUBLISH →</div>
+      <div class="deploy-box"><span>PORT / LIVENESS</span><b>7863 → 7863</b><small>GET /panel/ · restart unless-stopped</small></div>
+    </div>
+    <div class="table-scroll">
+      <table class="deploy-table">
+        <thead>
+          <tr><th>落点</th><th>值 / 路径</th><th>说明</th><th>版本</th></tr>
+        </thead>
+        <tbody>
+          <tr class="chg-row">
+            <td>工作目录</td>
+            <td><code>workbuddy2api-refactor/</code></td>
+            <td class="note">新仓库根。Compose、Dockerfile、<code>./auths</code>、<code>./data</code>、<code>./config.json</code> 均相对此目录。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>服务 / 容器 / 进程</td>
+            <td><code>wb2api</code> → <code>workbuddy2api</code></td>
+            <td class="note">Compose service 名为 <code>wb2api</code>；<code>container_name</code> 固定为 <code>workbuddy2api</code>；主进程在容器内前台运行。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>镜像</td>
+            <td><span class="path">workbuddy2api-refactor-wb2api</span></td>
+            <td class="note">Compose 本地构建的默认镜像名（<code>&lt;project&gt;-&lt;service&gt;</code>）；正式发布以镜像 tag / digest 为准。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>端口</td>
+            <td><code>7863:7863</code></td>
+            <td class="note">宿主 7863 → 容器 7863；管理面板与 OpenAI 兼容入口共用该端口。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>bind mount 1</td>
+            <td><span class="path">./auths</span> → <code>/app/auths</code></td>
+            <td class="note">凭证目录，由 WorkBuddy 适配器读写；回滚时保留原文件，不迁移格式。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>bind mount 2</td>
+            <td><span class="path">./data</span> → <code>/app/data</code></td>
+            <td class="note">state、usage、reqlog、credithist 的落点；单平台 state v1 不迁移。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>bind mount 3</td>
+            <td><span class="path">./config.json</span> → <code>/app/config.json</code></td>
+            <td class="note">单文件 bind mount；升级前备份，配置新键优先、旧键兼容。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>健康检查 / liveness</td>
+            <td><code>wget -q -O /dev/null http://127.0.0.1:7863/panel/</code></td>
+            <td class="note">Compose <code>healthcheck</code>：interval 30s / timeout 5s / retries 3 / start_period 5s；只判容器存活，不代表业务可用。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>业务就绪 / readiness</td>
+            <td><code>GET /healthz</code></td>
+            <td class="note">业务就绪语义保留：无可用账号返回 503。Dockerfile 仍声明 <code>/healthz</code>，但 Compose healthcheck 已覆盖为 <code>/panel/</code>，以 Compose 为准。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+          <tr class="chg-row">
+            <td>回滚</td>
+            <td>停服 → 换回上一镜像 / 二进制 → 启动</td>
+            <td class="note">不迁移 state；升级前备份 <code>config.json</code> 与 <code>data/</code>；回滚只换交付物，凭证与状态保持原文件。</td>
+            <td><span class="chg-badge">v1.1</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="deploy-foot">v1.1 补充的是部署落点与健康检查口径，不代表后端重构已经实现；目标设计仍未全部落地。</p>
+  </section>
+
+  <!-- ======================================================================
+       图例
+       ====================================================================== -->
+  <section class="legend" aria-label="图例">
+    <div class="section-title"><span><b>LEGEND</b> / 图例</span><span>实线边框 · 无阴影 · 无渐变</span></div>
+    <div class="legend-grid">
+      <div class="legend-item"><span class="swatch"></span><span><b>现有 / 复用模块</b><small>保持行为、路径、字段与部署方式</small></span></div>
+      <div class="legend-item"><span class="swatch new"></span><span><b>目标新增边界</b><small>port.Adapter、Registry、适配器实现</small></span></div>
+      <div class="legend-item"><span class="swatch future"></span><span><b>未来演进</b><small>独立适配器进程、mTLS/token、独立回滚</small></span></div>
+      <div class="legend-item"><span class="line-sample"></span><span><b>数据流</b><small>请求、SSE、凭证读取、状态读写</small></span></div>
+      <div class="legend-item"><span class="line-sample control"></span><span><b>控制流</b><small>选择、能力协商、legacy facade、调度</small></span></div>
+      <div class="legend-item"><span class="line-sample future"></span><span><b>跨进程控制流</b><small>gRPC/HTTP + mTLS/token + deadline/backpressure</small></span></div>
+      <div class="legend-item"><span class="swatch chg"></span><span><b>v1.1 变更标注</b><small>虚线描边：部署落点 / 健康检查口径；可由顶部“隐藏高亮”关闭</small></span></div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       兼容约束
+       ====================================================================== -->
+  <section class="constraints" aria-label="关键兼容约束">
+    <div class="section-title"><span><b>COMPATIBILITY CONSTRAINTS</b> / 关键兼容约束</span><span>迁移期必须保持</span></div>
+    <div class="constraint-grid">
+      <div class="constraint"><span class="c-no">C-01</span><b><code>cn:</code> / <code>global:</code> 与 <code>owned_by=workbuddy</code> 不变</b><p>旧客户端的模型选择协议与 <code>/v1/models</code> 字段保持原义；新平台用注册表扩展，不重解释旧前缀。</p></div>
+      <div class="constraint"><span class="c-no">C-02</span><b>旧 <code>/panel/api/*</code> 作为 legacy facade</b><p>41 条旧路由继续服务默认 WorkBuddy 适配器；新平台端点放到 <code>/panel/api/platforms/{adapter}/...</code>，旧前端不破坏。</p></div>
+      <div class="constraint"><span class="c-no">C-03</span><b>新平台使用 <code>platform</code> / <code>selector</code></b><p>账号、模型、任务响应增加可选 <code>platform</code>；内部账号键用 <code>platform:uid</code>，避免不同平台 UID 碰撞。</p></div>
+      <div class="constraint"><span class="c-no">C-04</span><b>core 禁止 import platform</b><p>核心只依赖 <code>internal/port</code> 的 DTO 与错误契约；禁止 import <code>internal/upstream</code>、<code>internal/adapters/*</code>，防止边界回退。</p></div>
+      <div class="constraint"><span class="c-no">C-05</span><b>单平台 <code>state</code> v1 不迁移</b><p>保持 <code>data/state.json</code> 既有键语义；新平台新增独立命名空间。升级前备份，回滚恢复备份即可。</p></div>
+      <div class="constraint"><span class="c-no">C-06</span><b>配置新键优先、旧键兼容</b><p>新二进制优先读 <code>adapters.*</code>，缺失时回退旧 <code>global/cn/upstream/schedule</code>；保存时保留未知键，迁移期双写旧键镜像。</p></div>
+      <div class="constraint"><span class="c-no">C-07</span><b>回滚换二进制</b><p>面板资源内嵌、无 CDN 刷新；回滚 = 停服 → 换回旧二进制/旧镜像 → 启动。凭证与 state 按上述兼容策略保留。</p></div>
+      <div class="constraint"><span class="c-no">C-08</span><b>安全边界不降级</b><p>管理面继续 Bearer；未来独立适配器加 mTLS/token。当前管理面与数据面共用 <code>api_key</code>，多平台阶段应拆分管理员密钥与审计。</p></div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       架构级判断 v1.1
+       ====================================================================== -->
+  <section class="judgments" id="judgments" aria-label="架构级判断">
+    <div class="section-title"><span><b>ARCHITECTURE JUDGMENTS</b> / 架构级判断 · v1.1</span><span>明确倾向，不是中立备忘</span></div>
+    <div class="verdict-bar">
+      <b>总体倾向 / VERDICT</b>
+      <strong>维持方案 1：单二进制 + 内置 WorkBuddy Adapter。</strong>现在拆独立进程，是用额外的 IPC、鉴权与运维成本，换一个尚未出现的隔离需求。先把 <code>port.Adapter</code> 契约、依赖门禁、状态单源与平台级熔断做对；出现第二个真实平台、独立发版/回滚或团队隔离刚需时，再按图 03 切独立进程。
+    </div>
+    <div class="judgment-grid">
+      <article class="judgment">
+        <span class="j-no">A-01 / LAYERING</span>
+        <h3>分层与跨层调用</h3>
+        <p>目标依赖必须单向：<code>clients → internal/server → internal/pool → internal/port → adapter</code>；<code>panel</code> 只读应用服务与能力位。现状 <code>internal/server</code> 直接 import pool、panel 直接读 pool/upstream，属于跨层；迁移期应改为经 port / registry 的显式调用。</p>
+        <p><b>门禁：</b>CI 用 <code>go list -deps</code> 断言 core 包不依赖 <code>internal/adapters/*</code> 与 <code>internal/upstream</code>；否则边界会回退。</p>
+        <p class="verdict"><b>倾向：</b>先锁单向依赖，再谈平台扩展；跨层调用一律下沉为 port 方法或应用服务，不允许“为了快”直接 import 实现。</p>
+      </article>
+      <article class="judgment">
+        <span class="j-no">A-02 / BOUNDARIES</span>
+        <h3>模块边界：职责重叠与漏项</h3>
+        <p>迁移期最大风险是 <code>internal/upstream</code> 与 <code>internal/adapters/workbuddy</code> 两份实现长期共存：协议、OAuth、签到、任务会双写双改。另一个漏项是模型目录、错误归一、平台能力声明没有明确 owner。</p>
+        <p><b>归属：</b>adapter 负责协议 / 认证 / 任务 / 凭证 / 模型目录 / 错误映射；core 负责路由 / 租约 / 会话 / 配额 / state；panel 只负责展示与操作入口。迁移是“搬移”，不是“复制”。</p>
+        <p class="verdict"><b>倾向：</b>目标态 <code>internal/upstream</code> 必须消失或降为 adapter 私有包；不允许双份实现跨版本并存。</p>
+      </article>
+      <article class="judgment">
+        <span class="j-no">A-03 / STATE</span>
+        <h3>状态唯一权威源与双写风险</h3>
+        <p><code>state.json</code> 与可选 Redis 不能同时作为运行时权威源；配置迁移期的新旧键镜像也不能变成永久双写。凭证、state、config 一旦各写两份，回滚与排障都会失去单一事实。</p>
+        <p><b>规则：</b>启动时二选一（本地 <code>state.json</code> 或 Redis）；账号键按 <code>platform:uid</code> 命名空间；凭证只由 adapter 单写；配置以新键为权威，旧键只读兼容。双写仅限一次性、可重入的迁移脚本。</p>
+        <p class="verdict"><b>倾向：</b>同一时刻只允许一个权威源；任何双写都必须有截止版本、校验和与回滚脚本，否则不做。</p>
+      </article>
+      <article class="judgment">
+        <span class="j-no">A-04 / LIFECYCLE</span>
+        <h3>生命周期、创建回收与异常兜底</h3>
+        <p>Registry 负责 adapter 的注册、健康、版本与能力位；adapter 负责自身 HTTP client、token refresh、任务 goroutine 的创建与回收。刷新凭证要 single-flight，避免并发刷新把账号踢下线。异常按平台熔断：一个平台初始化失败只标记 degraded，不得让整个进程退出；<code>deadline</code> / <code>backpressure</code> 由 core 统一施加。</p>
+        <p><b>兜底：</b>启动配置错误 fail fast；上游 / 账号故障按平台降级；优雅停机先停 scheduler，再关 adapter 与存储。</p>
+        <p class="verdict"><b>倾向：</b>生命周期归 core，资源归 adapter；异常必须平台隔离，禁止一个平台拖垮全部入口。</p>
+      </article>
+      <article class="judgment">
+        <span class="j-no">A-05 / PROCESS SPLIT</span>
+        <h3>当前方案代价 vs 独立适配器进程</h3>
+        <p><b>内置代价：</b>故障域共享（adapter bug 可拖垮 core）、依赖升级需整包重发、无法独立扩缩容 / 回滚、凭证与核心同进程、不同团队无法独立发版。</p>
+        <p><b>独立进程收益：</b>进程隔离、独立镜像 / 回滚、凭证边界更硬、可用不同语言与发布节奏。<br><b>成本：</b>IPC 契约版本化、mTLS/token 轮换、服务发现、额外健康检查 / 指标 / 追踪、网络失败模式与双份部署运维。</p>
+        <p><b>触发条件：</b>第二个真实平台且发布节奏独立；不同团队维护；需要进程级故障隔离或凭证合规隔离；adapter 需要独立扩缩容。仅“未来可能”不构成理由。</p>
+        <p class="verdict"><b>倾向：</b>现在不拆。先用契约测试把 <code>port.Adapter</code> 冻住，触发条件出现再切；为未来预留接口，不为未来预付运维成本。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       证据与设计说明
+       ====================================================================== -->
+  <section class="facts" aria-label="调研证据">
+    <div class="section-title"><span><b>EVIDENCE</b> / 调研证据</span><span>基于提交 73a7560</span></div>
+    <div class="fact-grid">
+      <div class="fact"><span class="n">10,291</span><b>internal/upstream 生产代码行</b><span>不含测试；几乎全是 WorkBuddy 协议、认证与维护逻辑</span></div>
+      <div class="fact"><span class="n">4×</span><b>go:embed 静态资源</b><span>index.html / app.js / mobile.css / mobile.js，约 283 KiB</span></div>
+      <div class="fact"><span class="n">41×</span><b>/panel/api/* 管理接口</b><span>全部 Bearer；旧路由需作为 legacy facade 保留</span></div>
+      <div class="fact"><span class="n">0×</span><b>当前 Adapter / Registry</b><span>internal/server 直接依赖 pool / upstream；无平台抽象层</span></div>
+      <div class="fact"><span class="n">1×</span><b>Docker 单二进制</b><span>wb2api :7863；auths / data / config.json 三卷</span></div>
+      <div class="fact"><span class="n">v1</span><b>单平台 state 结构</b><span>目标阶段不迁移；新平台独立命名空间</span></div>
+    </div>
+  </section>
+
+  <section class="notes" aria-label="设计说明">
+    <div class="note-card"><h3>为什么先做内置适配器</h3><p>当前只有一个真实平台，先设计 IPC 容易把 WorkBuddy 的偶然细节固化成协议。内置适配器先跑通边界、能力位与测试，保持单镜像交付与回滚故事不变。</p></div>
+    <div class="note-card"><h3>为什么保留 legacy facade</h3><p>面板有 41 条管理 API、4 个内嵌资源，外部脚本也依赖旧路径。旧路由继续由默认适配器服务，新增能力走 <code>platform</code> 命名空间，避免一次性破坏现有运维。</p></div>
+    <div class="note-card"><h3>何时切独立进程</h3><p>出现第二个真实平台、适配器需要独立发版/回滚、不同团队维护，或需要进程级故障隔离时，把本地 <code>port.Adapter</code> 实现替换为 gRPC/HTTP client；核心契约不变。</p></div>
+    <div class="note-card"><h3>回滚纪律</h3><p>升级前备份 <code>config.json</code> 与 <code>state.json</code>；新平台凭证使用独立文件名前缀，旧版 <code>workbuddy*.json</code> glob 不会误读；回滚只换二进制/镜像。</p></div>
+  </section>
+
+  <!-- ======================================================================
+       变更台账 v1.1
+       ====================================================================== -->
+  <section class="ledger" id="ledger" aria-label="变更台账">
+    <div class="section-title"><span><b>CHANGE LEDGER</b> / 变更台账</span><span>仅 v1.1 保留变更高亮</span></div>
+    <div class="table-scroll">
+      <table class="ledger-table">
+        <thead>
+          <tr><th>版本</th><th>日期</th><th>变更</th><th>范围 / 影响</th><th>状态</th></tr>
+        </thead>
+        <tbody>
+          <tr class="ledger-row">
+            <td>v1.0</td>
+            <td>2026-11-29</td>
+            <td>初版三视图架构图：现状单体 / 方案1目标 / 未来独立进程；含节点依赖高亮与键盘操作。</td>
+            <td><code>docs/architecture.html</code></td>
+            <td class="state">基线 · 仅入台账</td>
+          </tr>
+          <tr class="ledger-row chg">
+            <td>v1.1 <span class="chg-badge">当前</span></td>
+            <td>2026-11-29</td>
+            <td>深/浅主题与变更追踪；隐藏高亮开关；部署落点（工作目录 / 容器 / 镜像 / 端口 / 三卷 / 回滚）；Compose <code>/panel/</code> 存活探针与 <code>/healthz</code> 业务就绪口径；架构级判断区。</td>
+            <td><code>docs/architecture.html</code>；无后端 / Compose 代码改动</td>
+            <td class="state">当前 · 保留高亮</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="deploy-foot">v1.0 只在台账中保留记录，不在图面高亮；v1.1 的虚线标注可随时隐藏，恢复纯架构视图。</p>
+  </section>
+
+  <footer>
+    <p><b>说明：</b>这是目标架构设计，不代表代码已全部实现。图中 <span class="mono">NEW</span> / <span class="mono">FUTURE</span> 节点与包路径是设计边界，落地时需以实际提交为准。基于提交 <span class="mono">73a7560</span> 的调研；现状事实与约束来自仓库源码、配置、Dockerfile、CI 与文档。v1.1 仅升级图纸与交付规范，不改变“目标设计尚未全部落地”的事实。</p>
+    <div class="footer-mark">WB2A-ARCH-01 · REV 1.1<br>NO EXTERNAL ASSETS</div>
+  </footer>
+
+</div>
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+  <defs>
+    <marker id="arrow-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" style="fill:var(--line-strong)"></path>
+    </marker>
+    <marker id="arrow-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" style="fill:var(--blue)"></path>
+    </marker>
+    <marker id="arrow-future" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" style="fill:var(--orange)"></path>
+    </marker>
+  </defs>
+</svg>
+
+<script>
+(function () {
+  'use strict';
+
+  var viewNames = ['current', 'target', 'future'];
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-view-btn]'));
+  var views = {
+    current: document.getElementById('view-current'),
+    target: document.getElementById('view-target'),
+    future: document.getElementById('view-future')
+  };
+  var inspectName = document.getElementById('inspectName');
+  var inspectDeps = document.getElementById('inspectDeps');
+  var inspectRev = document.getElementById('inspectRev');
+  var inspectStatus = document.getElementById('inspectStatus');
+  var resetButton = document.getElementById('resetHighlight');
+  var themeButton = document.getElementById('themeToggle');
+  var changeButton = document.getElementById('toggleChanges');
+  var collapseButton = document.getElementById('toggleChangePanel');
+  var themeMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function readStored(key, fallback) {
+    try {
+      var value = window.localStorage.getItem(key);
+      return value === null ? fallback : value;
+    } catch (err) {
+      return fallback;
+    }
+  }
+
+  function writeStored(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (err) {
+      /* file:// 或隐私模式不支持存储时忽略即可 */
+    }
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    if (themeButton) {
+      themeButton.textContent = theme === 'dark' ? '主题：深色' : '主题：浅色';
+      themeButton.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+      themeButton.setAttribute('aria-label', theme === 'dark' ? '当前深色主题，点击切换为浅色' : '当前浅色主题，点击切换为深色');
+    }
+  }
+
+  var currentTheme = document.documentElement.getAttribute('data-theme');
+  if (currentTheme !== 'dark' && currentTheme !== 'light') {
+    currentTheme = themeMedia && themeMedia.matches ? 'dark' : 'light';
+  }
+  applyTheme(currentTheme);
+
+  if (themeButton) {
+    themeButton.addEventListener('click', function () {
+      currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      applyTheme(currentTheme);
+      writeStored('wb2a-arch-theme', currentTheme);
+    });
+  }
+
+  if (themeMedia) {
+    var onSystemThemeChange = function (event) {
+      var saved = readStored('wb2a-arch-theme', '');
+      if (saved !== 'light' && saved !== 'dark') {
+        currentTheme = event.matches ? 'dark' : 'light';
+        applyTheme(currentTheme);
+      }
+    };
+    if (themeMedia.addEventListener) {
+      themeMedia.addEventListener('change', onSystemThemeChange);
+    } else if (themeMedia.addListener) {
+      themeMedia.addListener(onSystemThemeChange);
+    }
+  }
+
+  var changesHidden = readStored('wb2a-arch-changes', '0') === '1';
+  function applyChangesVisibility() {
+    document.body.classList.toggle('changes-hidden', changesHidden);
+    if (changeButton) {
+      changeButton.textContent = changesHidden ? '显示高亮' : '隐藏高亮';
+      changeButton.setAttribute('aria-pressed', changesHidden ? 'true' : 'false');
+      changeButton.setAttribute('aria-label', changesHidden ? '显示 v1.1 变更高亮' : '隐藏 v1.1 变更高亮');
+    }
+  }
+  applyChangesVisibility();
+
+  if (changeButton) {
+    changeButton.addEventListener('click', function () {
+      changesHidden = !changesHidden;
+      applyChangesVisibility();
+      writeStored('wb2a-arch-changes', changesHidden ? '1' : '0');
+    });
+  }
+
+  var panelCollapsed = false;
+  function applyPanelCollapse() {
+    document.body.classList.toggle('change-panel-collapsed', panelCollapsed);
+    if (collapseButton) {
+      collapseButton.textContent = panelCollapsed ? '展开' : '收起';
+      collapseButton.setAttribute('aria-expanded', panelCollapsed ? 'false' : 'true');
+    }
+  }
+  applyPanelCollapse();
+
+  if (collapseButton) {
+    collapseButton.addEventListener('click', function () {
+      panelCollapsed = !panelCollapsed;
+      applyPanelCollapse();
+    });
+  }
+
+  function nodeTitle(node) {
+    var title = node.querySelector('.node-title');
+    return title ? title.textContent.replace(/\s+/g, ' ').trim() : node.getAttribute('data-node');
+  }
+
+  function resetHighlight() {
+    Array.prototype.forEach.call(document.querySelectorAll('.node'), function (node) {
+      node.classList.remove('hl', 'dep', 'dependent', 'root', 'dim');
+      node.setAttribute('aria-pressed', 'false');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.edge'), function (edge) {
+      edge.classList.remove('hl', 'dim');
+    });
+    inspectName.textContent = '—';
+    inspectDeps.textContent = '—';
+    inspectRev.textContent = '—';
+    inspectStatus.textContent = '未选择';
+  }
+
+  function selectNode(node) {
+    var view = node.closest('.view');
+    if (!view) return;
+
+    var nodes = Array.prototype.slice.call(view.querySelectorAll('.node[data-node]'));
+    var depsMap = {};
+    nodes.forEach(function (n) {
+      var raw = n.getAttribute('data-depends') || '';
+      depsMap[n.getAttribute('data-node')] = raw.split(',').map(function (s) {
+        return s.trim();
+      }).filter(Boolean);
+    });
+
+    var selectedId = node.getAttribute('data-node');
+    var direct = depsMap[selectedId] || [];
+    var directSet = {};
+    direct.forEach(function (id) { directSet[id] = true; });
+
+    var reverse = [];
+    Object.keys(depsMap).forEach(function (id) {
+      if (depsMap[id].indexOf(selectedId) !== -1) {
+        reverse.push(id);
+      }
+    });
+    var reverseSet = {};
+    reverse.forEach(function (id) { reverseSet[id] = true; });
+
+    var active = {};
+    active[selectedId] = true;
+    direct.forEach(function (id) { active[id] = true; });
+    reverse.forEach(function (id) { active[id] = true; });
+
+    nodes.forEach(function (n) {
+      var id = n.getAttribute('data-node');
+      n.classList.remove('hl', 'dep', 'dependent', 'root', 'dim');
+      n.setAttribute('aria-pressed', id === selectedId ? 'true' : 'false');
+      if (id === selectedId) {
+        n.classList.add('hl', 'root');
+      } else if (directSet[id]) {
+        n.classList.add('hl', 'dep');
+      } else if (reverseSet[id]) {
+        n.classList.add('hl', 'dependent');
+      } else {
+        n.classList.add('dim');
+      }
+    });
+
+    Array.prototype.forEach.call(view.querySelectorAll('.edge'), function (edge) {
+      var from = edge.getAttribute('data-from');
+      var to = edge.getAttribute('data-to');
+      var touches = from === selectedId || to === selectedId;
+      var bothActive = active[from] && active[to];
+      edge.classList.remove('hl', 'dim');
+      if (touches || bothActive) {
+        edge.classList.add('hl');
+      } else {
+        edge.classList.add('dim');
+      }
+    });
+
+    inspectName.textContent = nodeTitle(node);
+    inspectDeps.textContent = direct.length ? direct.map(function (id) {
+      var target = view.querySelector('[data-node="' + id + '"]');
+      return target ? nodeTitle(target) : id;
+    }).join(' · ') : '无（叶子节点）';
+    inspectRev.textContent = reverse.length ? reverse.map(function (id) {
+      var target = view.querySelector('[data-node="' + id + '"]');
+      return target ? nodeTitle(target) : id;
+    }).join(' · ') : '无';
+    inspectStatus.textContent = '已高亮依赖边界 · Esc 重置';
+  }
+
+  function showView(name, focusTab) {
+    if (viewNames.indexOf(name) === -1) name = 'target';
+    viewNames.forEach(function (key) {
+      views[key].hidden = key !== name;
+    });
+    tabs.forEach(function (tab) {
+      var on = tab.getAttribute('data-view-btn') === name;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focusTab) tab.focus();
+    });
+    resetHighlight();
+    try {
+      history.replaceState(null, '', '#' + name);
+    } catch (err) {
+      /* file:// 或受限环境忽略即可 */
+    }
+  }
+
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      showView(tab.getAttribute('data-view-btn'), false);
+    });
+    tab.addEventListener('keydown', function (event) {
+      var index = tabs.indexOf(tab);
+      var next = -1;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        next = (index + 1) % tabs.length;
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+        next = (index - 1 + tabs.length) % tabs.length;
+      } else if (event.key === 'Home') {
+        next = 0;
+      } else if (event.key === 'End') {
+        next = tabs.length - 1;
+      }
+      if (next !== -1) {
+        event.preventDefault();
+        showView(tabs[next].getAttribute('data-view-btn'), true);
+      }
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.node[data-node]'), function (node) {
+    node.addEventListener('click', function () {
+      selectNode(node);
+    });
+    node.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        selectNode(node);
+      }
+    });
+  });
+
+  resetButton.addEventListener('click', resetHighlight);
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      resetHighlight();
+    }
+  });
+
+  var initial = window.location.hash ? window.location.hash.slice(1) : 'target';
+  if (viewNames.indexOf(initial) === -1) initial = 'target';
+  showView(initial, false);
+})();
+</script>
+</body>
+</html>
