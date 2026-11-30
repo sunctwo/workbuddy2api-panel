@@ -9,9 +9,11 @@ scripts/__pycache__/
 /login
 /credit
 /wb2api
+/gateway
 /signin_bin
-# 真实配置不进镜像（镜像默认用 config.example.json，生产以挂载卷覆盖）
+# 真实配置不进镜像（镜像默认用 example，生产以挂载卷或环境变量覆盖）
 config.json
+gateway.json
 PLAN.md
 SPEC.md
 LOOP.md

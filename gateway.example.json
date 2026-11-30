@@ -1,0 +1,12 @@
+{
+  "listen": ":7863",
+  "api_key": "",
+  "adapters": [
+    {
+      "id": "workbuddy",
+      "url": "http://127.0.0.1:7864",
+      "service_token": "",
+      "default": true
+    }
+  ]
+}

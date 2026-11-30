@@ -16,11 +16,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/linguo2625469/workbuddy2api-panel/internal/adapter"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/auth"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/httpauth"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/livecfg"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/logfmt"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/pool"
+	"github.com/linguo2625469/workbuddy2api-panel/internal/port"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/prompt"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/reqlog"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/session"
@@ -30,8 +32,12 @@ import (
 
 // Config handler 依赖。
 type Config struct {
-	Pool      *pool.Pool
-	Upstream  *upstream.Client
+	Pool     *pool.Pool
+	Upstream *upstream.Client
+	// Adapters 平台适配器注册表（可选；生产必须注入）。
+	// nil 时模型解析、/v1/models 身份与错误分类保留旧实现作为兼容回退，
+	// 保证既有测试与裸用 Config 的调用方零回归。
+	Adapters  *adapter.Registry
 	APIKey    string // 空 = 不鉴权（静态值；与 Live 同时给出时 Live 优先）
 	MaxRotate int    // 单请求最多换号次数，默认 3
 	// Session 会话粘性路由器（可选；nil = 关闭粘性，纯 Pick 轮换）。
@@ -147,6 +153,7 @@ func NewHandler(cfg Config) *Handler {
 	h.mux.HandleFunc("GET /v1/models", h.withAuth(h.models))
 	h.mux.HandleFunc("GET /status", h.withAuth(h.status))
 	h.mux.HandleFunc("GET /healthz", h.healthz)
+	h.mux.HandleFunc("GET /livez", h.livez)
 	if cfg.Panel != nil {
 		h.mux.Handle("/panel/", cfg.Panel) // /panel → /panel/ 由 ServeMux 自动重定向
 	}
@@ -206,6 +213,12 @@ func (h *Handler) withAuth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
+}
+
+// livez 只表示进程存活，不依赖账号池；供容器与微服务探针使用。
+func (h *Handler) livez(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Service", ServiceName)
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "service": ServiceName})
 }
 
 func (h *Handler) healthz(w http.ResponseWriter, r *http.Request) {
@@ -384,6 +397,25 @@ func applyModelInfoFields(entry map[string]any, mi upstream.ModelInfo) map[strin
 	return entry
 }
 
+const workbuddyAdapterID = "workbuddy"
+
+// resolveModelForRequest 是 handler 侧唯一的模型选择器解析入口：
+// 生产路径经 Registry 命中平台适配器；nil Registry 回退旧规则。
+func (h *Handler) resolveModelForRequest(selector string) (realm, bareModel string, realmExplicit bool) {
+	return resolveModelWithRegistry(h.cfg.Adapters, selector)
+}
+
+// modelPublicIdentity 返回 /v1/models 条目的公开 id 与 owned_by。
+// 注入 Registry 时优先 WorkBuddy Adapter；nil 或未注册 WorkBuddy 时回退旧字符串。
+func (h *Handler) modelPublicIdentity(route, model string) (id, ownedBy string) {
+	if h.cfg.Adapters != nil {
+		if a, ok := h.cfg.Adapters.Get(workbuddyAdapterID); ok {
+			return a.PublicModelID(route, model), a.OwnedBy()
+		}
+	}
+	return route + ":" + model, "workbuddy"
+}
+
 // modelList 模型列表：CN 模型输出统一加 "cn:" 前缀（gateway 路由协议，与 resolveModel
 // 对称）；global.enabled=true 时追加 global: 前缀的国际版名单。
 // 纯动态：动态拉取失败/无号 → 该域空列表，无静态兜底。
@@ -395,11 +427,12 @@ func (h *Handler) modelList() []map[string]any {
 		if _, ok := hidden["cn:"+mi.ID]; ok {
 			continue
 		}
+		id, ownedBy := h.modelPublicIdentity("cn", mi.ID)
 		entry := map[string]any{
-			"id":       "cn:" + mi.ID,
+			"id":       id,
 			"object":   "model",
 			"created":  1753600000,
-			"owned_by": "workbuddy",
+			"owned_by": ownedBy,
 		}
 		// context_length / max_output_tokens 四级查找（upstream.model_catalog）：
 		// 上游动态值（maxInputTokens/maxOutputTokens）权威 → 静态种子表 →
@@ -441,11 +474,12 @@ func (h *Handler) modelList() []map[string]any {
 			if _, ok := hidden["global:"+id]; ok {
 				continue
 			}
+			publicID, ownedBy := h.modelPublicIdentity("global", id)
 			entry := map[string]any{
-				"id":       "global:" + id,
+				"id":       publicID,
 				"object":   "model",
 				"created":  1753600000,
-				"owned_by": "workbuddy",
+				"owned_by": ownedBy,
 			}
 			// context_length / max_output_tokens 四级查找（与 CN 动态分支同口径）。
 			var remoteCtx, remoteOut int64
@@ -577,10 +611,10 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 	// 在提示词/模型名改写之前取（那些改写不动 tools / messages[].tool_calls 子树）。
 	declaredTools := upstream.ToolNameAllowlist(body)
 
-	// realm 前缀解析（D6）：model 名可能带 "[realm:]" 前缀。剥出 realm + bareModel，
-	// bareModel 用于选号/粘性/出站 body 重写（前缀是网关侧路由协议，上游只认裸名）。
-	// 裸名 → ("cn", 原串)，CN 现状零回归。
-	realm, bareModel, realmExplicit := resolveModelDetail(peek.Model)
+	// realm 前缀解析（D6）：model 名可能带 "[realm:]" 前缀。生产经 Adapter Registry
+	// 解析；nil Registry 回退旧规则。bareModel 用于选号/粘性/出站 body 重写
+	// （前缀是网关侧路由协议，上游只认裸名）。裸名 → ("cn", 原串)，CN 现状零回归。
+	realm, bareModel, realmExplicit := h.resolveModelForRequest(peek.Model)
 	modelRate := ""
 	if h.cfg.Upstream != nil {
 		modelRate = h.cfg.Upstream.ModelRate(realm, bareModel)
@@ -939,19 +973,15 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 		if status >= 400 {
 			recordAttempt(acct.UID, pool.TokenUsageDelta{}, 0, false, attemptStarted, 0)
 			st.status = status
-			var kind upstream.ErrKind
-			if uerr != nil {
-				kind = uerr.Kind
-			} else {
-				kind = upstream.Classify(status, string(respBody))
-				uerr = &upstream.Error{Kind: kind, Status: status, Msg: string(respBody)}
-			}
+			// 平台适配器把完整 body 与 Retry-After 归一为中性错误信封；核心只按
+			// ErrorClass 和池策略元数据行动，不再读取 WorkBuddy 业务码。
+			perr := h.classifyHTTPError(peek.Model, status, respBody, uerr)
 			// 内容拦截误报（passthrough/append 模式首遇）：判定为 system 指纹误报，
 			// 触发降级到次日 00:00 CST，换 Degraded 中性提示词同请求内重试（append
 			// 降级重试同样退化为 replace——原文在场只会确定性再撞 400）。
 			// 第二次仍被拦（用户内容本身触发审核）→ 回内容防火墙错误（见下分支）。
-			// 内容问题非账号问题：applyErrorPolicy 不罚账号（见 ErrContentBlocked 分支）。
-			if kind == upstream.ErrContentBlocked && (h.cfg.PromptMode == "passthrough" || h.cfg.PromptMode == "append") && !degradedApplied {
+			// 内容问题非账号问题：applyPlatformErrorPolicy 不罚账号。
+			if perr.Class == port.ErrorContentBlocked && (h.cfg.PromptMode == "passthrough" || h.cfg.PromptMode == "append") && !degradedApplied {
 				h.degrade.Trigger()
 				body = prompt.Rewrite(body, prompt.Degraded)
 				degradedApplied = true
@@ -960,12 +990,12 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 				log.Printf("content-blocked (likely fingerprint false positive) -> degraded prompt retry")
 				continue
 			}
-			if kind == upstream.ErrContentBlocked {
+			if perr.Class == port.ErrorContentBlocked {
 				// 内容命中网关内容防火墙：立即回客户端，**不轮转**——换任何账号都会撞同一
-				// 审核，轮转纯属浪费时间。不罚账号（ErrContentBlocked 分支无冷却/熔断/NoteError）。
+				// 审核，轮转纯属浪费时间。不罚账号。
 				// error-passthrough：message 装上游 body 原文（code/msg/requestId 原样），
 				// 不再改写成网关固定文案——客户端必须看到真实错误才能排查。
-				h.applyErrorPolicy(acct.UID, kind, string(respBody), bareModel, uerr)
+				h.applyPlatformErrorPolicy(acct.UID, perr, bareModel)
 				fail(acct.UID)
 				msg := string(respBody)
 				if strings.TrimSpace(msg) == "" {
@@ -973,7 +1003,7 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 					msg = "content blocked by upstream content firewall"
 				}
 				writeOpenAIErrorHint(w, http.StatusBadRequest, "content_blocked", msg,
-					h.hintOf(upstream.ErrContentBlocked, string(respBody), bareModel, reqHasImage, uerr))
+					h.platformHintOf(peek.Model, perr, respBody, bareModel, reqHasImage))
 				st.status = http.StatusBadRequest
 				st.outcome = reqlog.OutcomeHTTPError
 				return
@@ -981,29 +1011,28 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 			// 11115「prompt is too long」：立即透传上游原文回客户端，**不罚号不轮转**
 			// ——上下文超限是请求的问题（同一 body 换任何号都超限，白扔健康号配额；
 			// 与 WAF IP fail-fast 同哲学：确定与账号无关的错误直接终止轮转）。
-			// applyErrorPolicy ErrPromptTooLong 分支零动作，fail 只释放租约。
 			// message 装上游 body 原文（含真实 token 数与上限值——上游原文是最有价值
 			// 的错误信息，客户端必须看到，禁止固定词覆盖）。
-			if kind == upstream.ErrPromptTooLong {
-				h.applyErrorPolicy(acct.UID, kind, string(respBody), bareModel, uerr)
+			if perr.Class == port.ErrorPromptTooLong {
+				h.applyPlatformErrorPolicy(acct.UID, perr, bareModel)
 				fail(acct.UID)
 				writeOpenAIErrorHint(w, http.StatusBadRequest, "prompt_too_long", promptTooLongMessage(string(respBody)),
-					h.hintOf(upstream.ErrPromptTooLong, string(respBody), bareModel, reqHasImage, uerr))
+					h.platformHintOf(peek.Model, perr, respBody, bareModel, reqHasImage))
 				st.status = http.StatusBadRequest
 				st.outcome = reqlog.OutcomeHTTPError
 				return
 			}
 			// 图片格式/数据无效：立即透传上游原文回客户端，不罚号不轮转。
 			// 同一 body 换账号仍是同样的解析结果，轮转只会放大无效请求。
-			if kind == upstream.ErrImageInvalid {
-				h.applyErrorPolicy(acct.UID, kind, string(respBody), bareModel, uerr)
+			if perr.Class == port.ErrorInvalidImage {
+				h.applyPlatformErrorPolicy(acct.UID, perr, bareModel)
 				fail(acct.UID)
 				msg := string(respBody)
 				if strings.TrimSpace(msg) == "" {
 					msg = "image request was rejected by upstream"
 				}
 				writeOpenAIErrorHint(w, http.StatusBadRequest, "image_invalid", msg,
-					h.hintOf(upstream.ErrImageInvalid, string(respBody), bareModel, reqHasImage, uerr))
+					h.platformHintOf(peek.Model, perr, respBody, bareModel, reqHasImage))
 				st.status = http.StatusBadRequest
 				st.outcome = reqlog.OutcomeHTTPError
 				return
@@ -1013,15 +1042,15 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 			// rotateBackoff 占用在途名额）。更要紧的是：继续轮转后末端会落到
 			// 「其余保持 503」，把确定失败的请求伪装成"账号不可用、稍后再试"，
 			// 客户端于是对必然失败的请求无限重试。立即透传上游原文回 400。
-			if kind == upstream.ErrBadParams {
-				h.applyErrorPolicy(acct.UID, kind, string(respBody), bareModel, uerr)
+			if perr.Class == port.ErrorBadParams {
+				h.applyPlatformErrorPolicy(acct.UID, perr, bareModel)
 				fail(acct.UID)
 				msg := string(respBody)
 				if strings.TrimSpace(msg) == "" {
 					msg = "chat request body was rejected by upstream"
 				}
 				writeOpenAIErrorHint(w, http.StatusBadRequest, "bad_params", msg,
-					h.hintOf(upstream.ErrBadParams, string(respBody), bareModel, reqHasImage, uerr))
+					h.platformHintOf(peek.Model, perr, respBody, bareModel, reqHasImage))
 				st.status = http.StatusBadRequest
 				st.outcome = reqlog.OutcomeHTTPError
 				return
@@ -1031,29 +1060,28 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 			// 账号都撞同一堵墙——按限流处置会逐号软冷却，实测 2 秒绞杀整池健康号
 			// （2026-10-15 实案），且换号白撞把无效请求放大 MaxRotate 倍。客户端
 			// 按 SDK 退避重试即可；等待窗口过去渠道恢复即成功。
-			if kind == upstream.ErrUpstreamBusy {
-				h.applyErrorPolicy(acct.UID, kind, string(respBody), bareModel, uerr)
+			if perr.Class == port.ErrorCapacityFull {
+				h.applyPlatformErrorPolicy(acct.UID, perr, bareModel)
 				fail(acct.UID)
 				msg := string(respBody)
 				if strings.TrimSpace(msg) == "" {
 					msg = "upstream capacity is full (queue.full); retry after a short wait"
 				}
 				writeOpenAIErrorHint(w, http.StatusServiceUnavailable, "upstream_busy", msg,
-					h.hintOf(upstream.ErrUpstreamBusy, string(respBody), bareModel, reqHasImage, uerr))
+					h.platformHintOf(peek.Model, perr, respBody, bareModel, reqHasImage))
 				st.status = http.StatusServiceUnavailable
 				st.outcome = reqlog.OutcomeHTTPError
 				return
 			}
-			// lastErr 携带完整 body（uerr.Msg 在 upstream 侧截断 200 字符，透传语义
-			// 要求原文全量）+ Kind/RetryAfter（末端映射与冷却时长共用）。
-			lastErr = &upstream.Error{Kind: kind, Status: status, Msg: string(respBody), RetryAfter: uerr.RetryAfter}
-			h.applyErrorPolicy(acct.UID, kind, string(respBody), bareModel, uerr)
+			// lastErr 保留完整 body 与中性策略元数据；不再截断为 upstream.Error.Msg。
+			lastErr = &perr
+			h.applyPlatformErrorPolicy(acct.UID, perr, bareModel)
 			fail(acct.UID)
 			// WAF IP 级 fail-fast（优先于 rotateBackoff 退避——IP 级拦截时退避无意义）：
 			// 该次 WAF 403 喂入 IP 级状态机，若激活（短窗多号命中，IP 被拦而非账号）
 			// 则立即终止轮转——继续换号只会把请求放大 MaxRotate 倍打同一出口 IP，
-			// 加重风控。账号级软冷却已在上方 applyErrorPolicy 照常记账。
-			if kind == upstream.ErrWafBlock && h.wafIP.noteWaf(acct.UID) {
+			// 加重风控。账号级软冷却已在上方 applyPlatformErrorPolicy 照常记账。
+			if perr.Class == port.ErrorWAFBlocked && h.wafIP.noteWaf(acct.UID) {
 				break
 			}
 			if !rotateBackoff(i, r.Context()) {
@@ -1095,16 +1123,14 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 				st.outcome = reqlog.OutcomeStreamError
 				log.Printf("WARN: [server] stream acct=%s model=%s: empty upstream stream (200+0 frames)", logfmt.Label(acct.UID, acct.Nickname), bareModel)
 			case errFrame != "":
-				// 上游以 error 帧报错（6004 限流 / 内容拦截 / 审核）：按帧内容分类并
-				// 处置账号——**不记成功、不清 11102 负缓存、不绑粘性**。此前这些动作
-				// 在流开始前就做了，于是一个正在限流的号被当成健康号，粘性还会把
-				// 整个会话钉在它身上，后续每轮都失败。
-				kind := upstream.FrameKind(errFrame)
-				h.applyErrorPolicy(acct.UID, kind, errFrame, bareModel, nil)
+				// 上游以 error 帧报错（6004 限流 / 内容拦截 / 审核）：由平台适配器
+				// 分类后执行同一池策略——不记成功、不清 11102 负缓存、不绑粘性。
+				perr := h.classifyFrameError(peek.Model, []byte(errFrame))
+				h.applyPlatformErrorPolicy(acct.UID, perr, bareModel)
 				st.status = http.StatusServiceUnavailable
 				st.outcome = reqlog.OutcomeStreamError
 				log.Printf("WARN: [server] stream acct=%s model=%s: upstream error frame kind=%s payload=%s",
-					logfmt.Label(acct.UID, acct.Nickname), bareModel, kind, logfmt.Truncate(errFrame, 200))
+					logfmt.Label(acct.UID, acct.Nickname), bareModel, perr.Class, logfmt.Truncate(errFrame, 200))
 			case sErr != nil:
 				// 客户端写失败（断连）：上游帧无恙，账号健康——账号侧照常记成功
 				// （与 default 同语义），请求日志归为 Interrupted（人已走，未完成）。
@@ -1230,12 +1256,47 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request) {
 		code = "upstream_timeout"
 		msg = "upstream timed out: rotation stopped (another account would hit the same slow upstream), please retry later"
 	}
-	// gateway_hint（末端透传）：上游错误按 Kind + 原文 + 请求形态判定；本地调度类
-	// 错误（无上游原文）固定 no_healthy_account hint。
-	hint := upstream.NoHealthyAccountHint()
+	// gateway_hint（末端透传）：平台错误按中性分类 + 原文 + 请求形态判定；本地
+	// 调度类错误（无上游原文）固定 no_healthy_account hint。
+	hint := port.NoHealthyAccountHint
 	// upstreamMsgPassed 记录 error.message 是否已被上游原文占据：模型级阻塞分支
 	// 据此决定要不要覆盖 msg（上游原文优先，含 requestId）。
 	upstreamMsgPassed := false
+	var pe *port.PlatformError
+	if errors.As(lastErr, &pe) {
+		hint = h.platformHintOf(peek.Model, *pe, []byte(pe.Message), bareModel, reqHasImage)
+		switch pe.Class {
+		case port.ErrorRateLimited:
+			status = http.StatusTooManyRequests
+			code = "rate_limit_exceeded"
+			msg = "rate limited: all accounts are cooling down, please wait a moment and try again"
+		case port.ErrorWAFBlocked:
+			if h.wafIP.active() {
+				// IP 级拦截措辞（fail-fast 终止路径）：网关出口 IP 被 WAF 拦截、
+				// 轮转已止损、窗口过后自动解除。客户端提前重试无意义（换号不换 IP）；
+				// 有上游原文时原文优先（下方统一）。
+				code = "waf_ip_blocked"
+				msg = "waf ip-level block: upstream firewall is blocking the gateway IP, rotation stopped; retry after the block window expires"
+			}
+		case port.ErrorCapacityFull:
+			// 6021 queue.full 渠道级容量满载（防御路径：正常已在轮转循环内
+			// fail-fast 拦截）。503 + 可重试语义——上游原文（下方统一透传）
+			// 含 requestId，客户端按 SDK 退避重试即可。
+			code = "upstream_busy"
+			msg = "upstream capacity is full (queue.full); retry after a short wait"
+		case port.ErrorModelUnavailable:
+			// 11102「该后端无此模型」：用 400 + 明确 code 表达不可重试性质，
+			// 避免客户端按 503 自动重试 5 次。
+			code = "model_unavailable"
+			status = http.StatusBadRequest
+		}
+		if s := strings.TrimSpace(pe.Message); s != "" {
+			// 上游原文优先：透传 code/msg/requestId，不拼接本地前缀。
+			msg = s
+			upstreamMsgPassed = true
+		}
+	}
+	// 令牌刷新仍返回既有 upstream.Error；在账号/凭证边界迁移前保留兼容出口。
 	var ue *upstream.Error
 	if errors.As(lastErr, &ue) {
 		hint = h.hintOf(ue.Kind, ue.Msg, bareModel, reqHasImage, ue)
@@ -1404,12 +1465,11 @@ func isUpstreamTimeout(err error, clientGone bool) bool {
 	return !clientGone && errors.Is(err, context.Canceled)
 }
 
-// applyErrorPolicy 按错误分类对账号施加冷却/禁用/熔断策略（最终版状态机）。
-// kind 是唯一权威分类（来自 upstream.Classify / ChatStreamContext 的 *Error 信封），
-// 此处不再按原始 status 二次判断。仅在 chatCompletions 轮转循环内调用：内容拦截
-// 会立即 400 返回，其余种类 continue 换号（continue 前由 rotateBackoff 退避）。
+// applyPlatformErrorPolicy 按中性错误类别对账号施加冷却/禁用/熔断策略。
+// 平台业务码与恢复元数据由适配器分类后填入 PlatformError；核心不再解析
+// WorkBuddy body。仅在轮转循环内调用：请求级错误由调用方立即返回，其余换号。
 //
-// 十条路径，各司其职：
+// 分类路径：
 //   - ErrHardCredit → CooldownUntilTomorrow4AM：即时硬冷却到次日 04:00（等签到恢复）。
 //   - ErrSoftRate → 优先对齐上游重置墙钟（带「将在 … 重置」时 6004 走模型级豁免、
 //     非 6004 走账号级，均不指数堆加）；无重置时间才走有界退避。冷却时长优先采信
@@ -1434,33 +1494,32 @@ func isUpstreamTimeout(err error, clientGone bool) bool {
 //   - 其他（default：ErrClient/ErrNone）→ 只换号不罚（防雪崩），不喂熔断；ErrClient
 //     额外喂连败计数（NoteFailures，issue #114）：未知 4xx 连败 N 次临时出池。
 //
-// body 仅在 ErrSoftRate/ErrAccountFault 分支用于解析重置时间/分野；model 为请求
-// 携带的模型名。uerr 是 ChatStreamContext 返回的分类信封（可携带 RetryAfter）；
-// 零值/防御路径下为 nil，冷却时长回落既有计算。
-func (h *Handler) applyErrorPolicy(uid string, kind upstream.ErrKind, body, model string, uerr *upstream.Error) {
-	switch kind {
-	case upstream.ErrHardCredit:
+// err 已包含 ResetAt/RetryAfter/ModelScoped/AccountRestricted/ModelBlockReason；
+// model 为请求携带的裸模型名。
+func (h *Handler) applyPlatformErrorPolicy(uid string, err port.PlatformError, model string) {
+	switch err.Class {
+	case port.ErrorQuotaExhausted:
 		// 402 + 余额关键词即积分耗尽：同步冷却到次日 04:00（签到任务 09/21 点恢复），
 		// 不需要异步核查（冗余）。立即换号。
 		h.cfg.Pool.CooldownUntilTomorrow4AM(uid, "余额不足")
-	case upstream.ErrSoftRate:
+	case port.ErrorRateLimited:
 		// 统一对齐上游重置时间：只要 body 带「将在 … 重置」，无论业务 code 是
 		// 6004 还是 11140 rate-limiting 等形态，都精确冷却到该墙钟、绝不指数堆加。
 		//   - 模型级（6004）→ CooldownSoftForModel：写 modelCooldowns[model]，切模型豁免。
 		//   - 账号级（非 6004）→ CooldownSoftRate：写账号级 until，不产生模型豁免。
-		modelRateLimited := upstream.IsModelRateLimit(body)
-		if resetAt, ok := upstream.ParseRateReset(body); ok {
+		modelRateLimited := err.ModelScoped
+		if !err.ResetAt.IsZero() {
 			if modelRateLimited {
-				h.cfg.Pool.CooldownSoftForModel(uid, h.softCooldown(), resetAt, model, "6004 model rate limit")
+				h.cfg.Pool.CooldownSoftForModel(uid, h.softCooldown(), err.ResetAt, model, "6004 model rate limit")
 				return
 			}
-			h.cfg.Pool.CooldownSoftRate(uid, h.softCooldown(), resetAt, "429 rate limit")
+			h.cfg.Pool.CooldownSoftRate(uid, h.softCooldown(), err.ResetAt, "429 rate limit")
 			return
 		}
 		// body 无重置文案但带 Retry-After 头 → 冷却到该时刻（不做指数堆加）。
 		// 头优先于「有界退避」，但低于 body 重置文案（文案是上游更权威的口径）。
-		if uerr != nil && uerr.RetryAfter > 0 {
-			h.cfg.Pool.CooldownSoftRate(uid, h.softCooldown(), time.Now().Add(uerr.RetryAfter), "429 rate limit (retry-after)")
+		if err.RetryAfter > 0 {
+			h.cfg.Pool.CooldownSoftRate(uid, h.softCooldown(), time.Now().Add(err.RetryAfter), "429 rate limit (retry-after)")
 			if modelRateLimited {
 				h.cfg.Pool.RecordModelRateLimitAudit(uid, model, "6004 model rate limit (reset unknown)")
 			}
@@ -1473,23 +1532,23 @@ func (h *Handler) applyErrorPolicy(uid string, kind upstream.ErrKind, body, mode
 		if modelRateLimited {
 			h.cfg.Pool.RecordModelRateLimitAudit(uid, model, "6004 model rate limit (reset unknown)")
 		}
-	case upstream.ErrWafBlock:
+	case port.ErrorWAFBlocked:
 		// WAF 403（无业务信封拦截形态）。软冷却复用 CooldownSoftRate 家族：基数
 		// wafCooldownBase（60s，抖动后落 [45s,75s]）、softStreak 指数升级、封顶
 		// soft_rate_max、冷却中兜底探测不翻倍——全部继承既有语义。
 		// Retry-After 头优先（WAF 拦截页可能带该头）。不 Disable。
-		if uerr != nil && uerr.RetryAfter > 0 {
-			h.cfg.Pool.CooldownSoftRate(uid, jitterDur(wafCooldownBase), time.Now().Add(uerr.RetryAfter), "waf 403 block (retry-after)")
+		if err.RetryAfter > 0 {
+			h.cfg.Pool.CooldownSoftRate(uid, jitterDur(wafCooldownBase), time.Now().Add(err.RetryAfter), "waf 403 block (retry-after)")
 			return
 		}
 		h.cfg.Pool.CooldownSoftRate(uid, jitterDur(wafCooldownBase), time.Time{}, "waf 403 block")
-	case upstream.ErrSessionDead:
+	case port.ErrorSessionExpired:
 		h.cfg.Pool.Disable(uid, "12153 session dead")
-	case upstream.ErrNotFound:
+	case port.ErrorNotFound:
 		// 404 短冷却（软冷却），防雪崩。固定 notFoundCooldown，不随 soft_rate 退避：
 		// 偶发路径缺失不是限流信号，不该按限流惩罚升级。
 		h.cfg.Pool.Cooldown(uid, pool.CoolSoft, notFoundCooldown, "upstream 404")
-	case upstream.ErrAccountFault:
+	case port.ErrorAccountFault:
 		// 账号级授权/配额故障按业务码分野（口径与 Classify 一致）：
 		//   - 11140 + "request illegal" → 账号被上游限制（异常行为/风控）：硬禁用。
 		//     解除只能由用户在 WorkBuddy 官方渠道申诉，重登无效（issue 1849 结论）。
@@ -1497,56 +1556,66 @@ func (h *Handler) applyErrorPolicy(uid string, kind upstream.ErrKind, body, mode
 		//     **保持软冷却**（禁用会让用户补完 register 后仍无法用）。
 		// 注意 11128 的 msg 同为 "request illegal"，但那是通道校验失败，已在
 		// Classify 分流到 ErrChannelRefused，走不到这里。
-		if upstream.IsAccountRestricted(body) {
+		if err.AccountRestricted {
 			h.cfg.Pool.Disable(uid, "account restricted by upstream (11140 request illegal); appeal in WorkBuddy (submit feedback) to lift the restriction")
 			return
 		}
 		h.cfg.Pool.Cooldown(uid, pool.CoolSoft, h.softCooldown(), "account fault (14017)")
-	case upstream.ErrChannelRefused:
+	case port.ErrorChannelRejected:
 		// 11128 通道校验失败（上游判定请求可能不是官方客户端发出，displayMsg 就是
 		// 「请求被拦截，请重新发送」）。账号本身健康——官方客户端可正常使用同一账号，
 		// 这不是账号级故障，**不罚账号**（无冷却/熔断/NoteFailures）。与
 		// ErrContentBlocked 同待遇，由轮转继续尝试（换号不改变通道指纹，若全池同错
 		// 会把上游原文透传给客户端，提示排查客户端指纹）。
-	case upstream.ErrServer:
+	case port.ErrorUpstreamServer:
 		// 5xx 上游故障：Classify 已把 ≥500 判为 ErrServer，在此喂熔断计数（不再手写 status>=500）。
 		h.cfg.Pool.NoteError(uid)
-	case upstream.ErrContentBlocked:
+	case port.ErrorContentBlocked:
 		// 内容策略拦截（误报）：内容问题非账号问题，不罚账号（无冷却/熔断/NoteError）。
 		// passthrough 模式由 chatCompletions 内降级重试处理；custom 模式本不会到此分支。
-	case upstream.ErrPromptTooLong:
+	case port.ErrorPromptTooLong:
 		// 11115「prompt is too long」：请求的问题不是账号的问题（同一 body 换任何
 		// 号都超限）。零动作（不冷却/不熔断/不 NoteError，同 ErrContentBlocked 待遇），
 		// chatCompletions 已直接透传原文返回不轮转——该分支只为文档完备。
-	case upstream.ErrImageInvalid:
+	case port.ErrorInvalidImage:
 		// 图片格式/数据无效：请求的问题不是账号的问题（同一 body 换任何号都会
 		// 得到相同解析错误）。零动作，chatCompletions 已 fail-fast 透传。
-	case upstream.ErrBadParams:
+	case port.ErrorBadParams:
 		// 请求体解析失败（400 + Unmarshal chat params failed / 11101）：发给上游的 body
 		// 有问题（网关侧不再截断，均为客户端畸形 JSON）。换了账号照样 400，
 		// 不罚账号（无冷却/熔断/NoteError，同 ErrContentBlocked 待遇）；chatCompletions
 		// 已 fail-fast 400 透传原文、终止轮转——「换号可能有不同模型权限」属 11102
 		// （ErrModelBlocked）的分类域，与本类无关。
-	case upstream.ErrUpstreamBusy:
+	case port.ErrorCapacityFull:
 		// 6021「queue.full.title」渠道级容量满载：账号余额健康、未限流、session 未死，
 		// 换号也撞同一堵墙。零动作（不冷却/不熔断/不 NoteError/不喂连败，同
 		// ErrContentBlocked 待遇）；chatCompletions 已 fail-fast 503 透传原文、
 		// 终止轮转——该分支只为文档完备。
-	case upstream.ErrModelBlocked:
+	case port.ErrorModelUnavailable:
 		// 11102「该后端无此模型」/11158「该账号类型无此模型权限」：
 		// (账号, 模型) 负缓存避让。复用 modelCooldowns 机制（与 6004 同域），
 		// 选号侧 healthyForModel 对该账号自动避开该模型。
 		// 立即换号（本轮 continue），该账号该模型冷却，下次选号避开。
-		h.cfg.Pool.BlockModelBackoff(uid, model, upstream.ModelBlockReasonFor(body))
+		h.cfg.Pool.BlockModelBackoff(uid, model, err.ModelBlockReason)
 	default:
 		// 其余（ErrClient/ErrNone）：只换号不罚（防雪崩），不喂熔断。
 		// ErrClient（未知 4xx）喂连败计数（issue #114）：连续 N 次该形态失败 →
 		// 账号临时出池（NoteFailures 达阈降权），单次/偶发不罚（不误伤）。ErrNone
 		// 到这里属防御路径（status>=400 但分类成功），语义不明不喂。
-		if kind == upstream.ErrClient {
+		if err.Class == port.ErrorClientError {
 			h.cfg.Pool.NoteFailures(uid)
 		}
 	}
+}
+
+// applyErrorPolicy 保留旧签名作为 search/既有测试的兼容入口。聊天主路径使用
+// applyPlatformErrorPolicy，不再直接消费 upstream.ErrKind。
+func (h *Handler) applyErrorPolicy(uid string, kind upstream.ErrKind, body, model string, uerr *upstream.Error) {
+	retryAfter := time.Duration(0)
+	if uerr != nil {
+		retryAfter = uerr.RetryAfter
+	}
+	h.applyPlatformErrorPolicy(uid, legacyPlatformError(kind, 0, body, retryAfter), model)
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,10 @@
 package server
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/linguo2625469/workbuddy2api-panel/internal/adapter"
+)
 
 // resolveModelDetail 解析模型名协议（PLAN D6），并区分「realm 是否由调用方显式写出」：
 //
@@ -31,6 +35,24 @@ func resolveModel(model string) (realm, bare string) {
 
 // ResolveModel 是 resolveModel 的导出面（跨包调用）。
 func ResolveModel(model string) (realm, bare string) { return resolveModel(model) }
+
+// resolveModelWithRegistry 优先经平台适配器 Registry 解析模型选择器；
+// Registry 为 nil、默认适配器缺失或适配器拒绝解析时，回退旧 resolveModelDetail，
+// 保证现有测试与裸用路径零回归。
+func resolveModelWithRegistry(adapters *adapter.Registry, model string) (realm, bare string, realmExplicit bool) {
+	if adapters != nil {
+		if _, res, ok := adapters.ResolveModel(model); ok {
+			return res.Route, res.Model, res.Explicit
+		}
+	}
+	return resolveModelDetail(model)
+}
+
+// ResolveModelWithRegistry 是 Registry 感知解析的导出面。
+// cmd/server 的会话粘性闭包与 HTTP handler 共用本函数，避免两套解析规则漂移。
+func ResolveModelWithRegistry(adapters *adapter.Registry, model string) (realm, bare string, realmExplicit bool) {
+	return resolveModelWithRegistry(adapters, model)
+}
 
 // otherRealm 返回另一个选号域（"cn" ↔ "global"），供跨域回退使用。
 func otherRealm(realm string) string {

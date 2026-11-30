@@ -206,20 +206,26 @@ WorkBuddy2API 是一个自托管的 **OpenAI 兼容反向代理网关**，将腾
 
 ```mermaid
 flowchart LR
-    Client["客户端 / SDK\nOpenAI 兼容请求"] --> H
+    Client["客户端 / SDK<br/>OpenAI 兼容请求"] -->|"HTTPS / SSE :7863"| G
 
-    subgraph GWI["WorkBuddy2API 网关 :7863"]
-        H["HTTP Handler\n鉴权 · 请求体上限 · 提示词改写 · 轮转"] --> P
+    subgraph GWI["平台无关网关 · wb2api :7863"]
+        G["gateway<br/>API Key · 平台路由 · 模型聚合 · SSE 透传"]
+    end
+
+    G -->|"HTTP/SSE :7864<br/>X-WB2A-Service-Token"| H
+
+    subgraph WBA["WorkBuddy 适配服务 · wb2api-workbuddy :7864"]
+        H["HTTP Handler<br/>鉴权 · 请求体上限 · 提示词改写 · 轮转"] --> P
         H --> S
-        P["账号池\n快过期加权 · 成本分层 · 熔断 · 冷却 · 租约"] --> U
+        P["账号池<br/>快过期加权 · 成本分层 · 熔断 · 冷却 · 租约"] --> U
         S["会话粘性路由"] -.绑定镜像.-> REDIS
-        T["定时调度\n签到 09/21 · 旅行 09/21 · 活跃 10 · 保活 22"] --> P
-        U["上游 Client\nChatHTTP 流式 · 短 RPC"]
+        T["定时调度<br/>签到 09/21 · 旅行 09/21 · 活跃 10 · 保活 22"] --> P
+        U["上游 Client<br/>ChatHTTP 流式 · 短 RPC"]
     end
 
     P -. "读凭证 (0600)" .-> AUTH[("auths/*.json")]
-    P -. "状态镜像" .-> REDIS[("Upstash Redis\n可选")]
-    U -->|"chat/completions (SSE)"| CB["CodeBuddy\ncopilot.tencent.com"]
+    P -. "状态镜像" .-> REDIS[("Upstash Redis<br/>可选")]
+    U -->|"chat/completions (SSE)"| CB["CodeBuddy<br/>copilot.tencent.com"]
     U -->|"billing / auth / growth"| CB
 ```
 
@@ -229,12 +235,14 @@ flowchart LR
 
 ### 环境要求
 
-- **Docker + Docker Compose**（服务端部署方式，镜像内已含低权限用户与全部工具脚本）——或
-- **Windows / macOS / Linux 直接跑单文件二进制**（无需 Docker，见下方「Windows 单文件运行」）
+- **Docker + Docker Compose**（推荐微服务部署：平台无关网关 + WorkBuddy 适配器服务，镜像内已含低权限用户与全部工具脚本）——或
+- **Windows / macOS / Linux 直接跑单文件二进制**（兼容模式，无需 Docker，见下方「Windows 单文件运行」）
 - 一个或多个已注册的 CodeBuddy 账号，用于 OAuth 登录
 - 宿主机 Go ≥ 1.22（仅从源码构建时需要）
 
-### 方式〇：GHCR 镜像（免克隆免构建）
+### 方式〇：GHCR 镜像（单服务兼容模式）
+
+> 下列 `docker run` 保留旧的单进程兼容用法。微服务部署请使用下方 Compose，网关与适配器分进程运行。
 
 CI 会自动构建多架构镜像（`amd64` / `arm64`）并发布到 GHCR，`git clone` 之外的部署路径：
 
@@ -259,33 +267,49 @@ curl -s http://localhost:7863/healthz
 > 镜像 tag 规则：`main` 分支推送 `latest` / `main` / `sha-xxxxxx`；打 `v*` tag 额外发布
 > `1.2.3` / `1.2` / `1` 语义化版本；PR 仅构建验证、不推送。
 
-### 方式一：Docker Compose（推荐服务器部署）
+### 方式一：Docker Compose（微服务部署，推荐）
 
 ```bash
 # 1. 克隆
 git clone https://github.com/linguo2625469/workbuddy2api-panel.git
 cd workbuddy2api-panel
 
-# 2. 准备配置（compose 挂载此文件，缺失会导致容器启动失败）
+# 2. 准备适配器配置（compose 挂载此文件，缺失会导致容器启动失败）
 cp config.example.json config.json
 #    建议编辑 config.json 设置 api_key（或留空由程序自动生成随机密钥）
+#    生产环境建议再设置服务间令牌：
+#    export WB2A_GATEWAY_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 
 # 3. 启动（首次会构建镜像，约 1-2 分钟）
 docker compose up -d --build
 
-# 4. 健康检查（无可用账号时返回 503）
-curl -s http://localhost:7863/healthz
-# {"healthy":0,"total":0,"service":"workbuddy2api"}
+# 4. 健康检查
+curl -s http://localhost:7863/healthz   # 网关存活，200
+curl -s http://localhost:7863/readyz    # 所有适配器可达，200
 ```
 
+Compose 启动两个服务：
+
+- **`wb2api`**：平台无关网关，唯一对外暴露 `7863`；不挂载凭证与 state。
+- **`wb2api-workbuddy`**：WorkBuddy 适配器服务，监听内部 `7864`；独占 `auths/`、`data/`、`config.json`。
+
+网关配置独立放在 `gateway.json`（参考 `gateway.example.json`），可通过 `WB2A_GATEWAY_LISTEN`、
+`WB2A_GATEWAY_ADAPTER_URL`、`WB2A_GATEWAY_SERVICE_TOKEN` 和 `WB2A_API_KEY` 覆盖。
+Compose 会把同一个 `WB2A_API_KEY` 同时注入网关和适配器，避免两层 Bearer 校验配置不一致；
+直接运行单个服务时，仍需保证客户端密钥与对应服务的 `api_key` 一致。
+
 启动后打开 **`http://localhost:7863/panel/`**，用面板「添加账号」完成登录（见下节）。
+`/v1/*`、`/panel/*`、`/status` 默认转发到 WorkBuddy 适配器；多适配器时可用
+`model: "platform:cn:model"` 或请求头 `X-WB2A-Platform: platform` 显式路由。
 
 常用运维命令：
 
 ```bash
-docker compose logs -f          # 跟踪日志
-docker compose restart          # 重启
-docker compose down             # 停止并移除容器（数据在 ./auths 与 ./data，不受影响）
+docker compose ps
+docker compose logs -f wb2api             # 网关日志
+docker compose logs -f wb2api-workbuddy    # 适配器日志
+docker compose restart
+docker compose down                        # 数据卷保留
 ```
 
 ### 方式二：Windows 单文件运行（无需 Docker）
@@ -876,14 +900,14 @@ http://127.0.0.1:7863/panel/
 
 ### Docker 镜像
 
-多阶段镜像（`golang:1.23-alpine` 构建 → `alpine:3.20` 运行）一次编译全部四个二进制并随镜像分发：
+多阶段镜像（`golang:1.23-alpine` 构建 → `alpine:3.20` 运行）一次编译全部五个二进制并随镜像分发：
 
-- **wb2api**（主服务）、**signin_bin**、**login**、**credit** + 脚本（`login.sh` / `signin.sh` / `credit.sh` / `scripts/probe_active.py`）
+- **gateway**（平台无关网关）、**wb2api**（WorkBuddy 适配器/兼容单服务）、**signin_bin**、**login**、**credit** + 脚本（`login.sh` / `signin.sh` / `credit.sh` / `scripts/probe_active.py`）
 - 以 `app` 用户（uid 10001）运行，`app/auths` 与 `app/data` 预建
-- 镜像内默认落 `config.example.json` 作为空配置（不含密钥），生产用挂载卷覆盖 `/app/config.json`
-- 内置 `HEALTHCHECK`（`wget /healthz`，30s 间隔）
+- 镜像内默认落 `config.example.json` 与 `gateway.example.json`（不含密钥），生产用挂载卷或环境变量覆盖
+- 内置 `HEALTHCHECK`（`wget /healthz`，30s 间隔；Compose 中网关与适配器分别覆盖探针路径）
 
-账号 / 数据通过 `docker-compose.yml` 卷挂载持久化：`./auths`、`./data`、`./config.json`。
+微服务 Compose 中只有网关发布宿主端口；`auths/`、`data/`、`config.json` 仅挂载到 WorkBuddy 适配器容器。
 
 ### 工具脚本
 
@@ -937,11 +961,11 @@ python3 scripts/probe_max_tokens.py   --base http://127.0.0.1:7863/v1 --key sk-x
 - **位置**：`./auths`（`auth_dir` 可配），文件名 `workbuddy-<uid>.json`
 - **内容**：明文 `accessToken` / `refreshToken` + 账号元信息（`account.uid` / `enterpriseId` / `nickname`）
 - **权限**：容器内以 `app` 用户（uid 10001）运行；token 刷新由 `SaveAtomic` 以 `0600` 原子写回（tmp + rename）；`login.sh` 首次落盘遵循登录 umask，建议手动 `chmod 600 auths/*.json`
-- **切勿提交 git**：`.gitignore` 已排除 `auths/`、`data/`、`backups/`、`config.json`、`*.key`、`*.pem`、`*.env`、`docs/` 及除 README 外的全部 `*.md` 工作文档
+- **切勿提交 git**：`.gitignore` 已排除 `auths/`、`data/`、`backups/`、`config.json`、`gateway.json`、`*.key`、`*.pem`、`*.env`、`docs/` 及除 README 外的全部 `*.md` 工作文档
 
 ### 2. 网络暴露与日志敏感度
 
-- 默认监听 `:7863`，compose 暴露 `0.0.0.0:7863`，**无内置 TLS**；公网部署必须设置 `api_key`，建议前置反代 / 内网
+- 微服务 Compose 仅网关暴露 `0.0.0.0:7863`，适配器 `7864` 只在内部网络可达，**无内置 TLS**；公网部署必须设置 `api_key`，建议同时设置 `WB2A_GATEWAY_TOKEN` 并前置反代 / 内网
 - 请求日志字段：序号 / 模型 / 模式 / 状态码 / **uid 前 8 位** / TTFB / token 数——**不含** `accessToken` / `refreshToken` / `api_key` 明文（不读取 `Authorization` 头）
 - 日志写 **stdout / stderr**（容器内进入 `docker logs`），代码无任何落盘日志文件
 

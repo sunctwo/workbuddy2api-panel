@@ -1,31 +1,56 @@
 services:
+  # 对外唯一入口：平台无关网关。只暴露 7863，不挂载凭证与 state。
   wb2api:
     build: .
     container_name: workbuddy2api
     restart: unless-stopped
-    # 容器默认以 app 用户（uid 10001）运行。宿主机挂载目录属主不同会导致
-    # 「写入 auths/*.json.tmp 失败 permission denied」，三种解法任选：
-    #   1) 非 root · 让容器以你自己的 uid 运行（挂载目录本来就是你建的）：
-    #      PUID=$(id -u) PGID=$(id -g) docker compose up -d
-    #      或写进 .env 文件：PUID=1000 / PGID=1000
-    #   2) sudo chown -R 10001:10001 ./auths ./data ./config.json
-    #   3) user: "0:0" 以 root 运行（省事但容器逃逸面更大，自担）
+    entrypoint: ["/app/gateway"]
+    command: ["-config", "/app/gateway.json"]
     user: "${PUID:-10001}:${PGID:-10001}"
     environment:
       - TZ=Asia/Shanghai
+      - WB2A_GATEWAY_LISTEN=:7863
+      - WB2A_GATEWAY_ADAPTER_URL=http://wb2api-workbuddy:7864
+      - WB2A_GATEWAY_SERVICE_TOKEN=${WB2A_GATEWAY_TOKEN:-}
+      - WB2A_API_KEY=${WB2A_API_KEY:-}
+    depends_on:
+      wb2api-workbuddy:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7863/panel/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7863/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 5s
     ports:
       - "7863:7863"
+
+  # WorkBuddy 平台适配服务：拥有 auths / state / config 与全部上游协议逻辑。
+  # 不发布宿主端口，只允许同一 Compose 网络内的网关访问。
+  wb2api-workbuddy:
+    build: .
+    container_name: workbuddy2api-workbuddy
+    restart: unless-stopped
+    entrypoint: ["/app/wb2api"]
+    command: ["-config", "/app/config.json"]
+    user: "${PUID:-10001}:${PGID:-10001}"
+    environment:
+      - TZ=Asia/Shanghai
+      - WB2A_LISTEN=:7864
+      - WB2A_API_KEY=${WB2A_API_KEY:-}
+      - WB2A_GATEWAY_TOKEN=${WB2A_GATEWAY_TOKEN:-}
+    expose:
+      - "7864"
+    healthcheck:
+      # /livez 只表示进程存活；空账号池时 /healthz 仍按业务就绪语义返回 503。
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7864/livez"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     volumes:
       - ./auths:/app/auths
       - ./data:/app/data
-      # 注意：宿主机必须先有 config.json（cp config.example.json config.json）。
-      # 缺失时 Docker 会把挂载点创建成目录 → 容器启动失败（程序会自动生成配置，
-      # 但前提是它能以文件形式写入 —— 挂载目录会挡住这条路径）。
-      # 不挂 :ro：面板「配置」页需要写回此文件（保存后热生效）。
+      # 宿主机必须先有 config.json（cp config.example.json config.json）。
+      # 不挂 :ro：面板「配置」页需要写回该文件（保存后热生效）。
       - ./config.json:/app/config.json

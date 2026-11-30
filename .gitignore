@@ -11,10 +11,12 @@ data/
 /login
 /credit
 /wb2api
+/gateway
 /signin_bin
 
 # Config with secrets (use config.example.json)
 config.json
+gateway.json
 
 # Build artifacts
 *.tmp

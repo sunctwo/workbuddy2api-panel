@@ -17,8 +17,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/linguo2625469/workbuddy2api-panel/internal/adapter"
+	"github.com/linguo2625469/workbuddy2api-panel/internal/adapters/workbuddy"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/auth"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/credithist"
+	"github.com/linguo2625469/workbuddy2api-panel/internal/httpauth"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/livecfg"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/panel"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/pool"
@@ -107,6 +110,16 @@ func main() {
 	p.SetCrossDomainFallback(cfg.Pool.CrossDomainFallback) // 裸名跨域回退（issue #135，默认关闭）
 	_ = p.SetScheduling(cfg.Pool.Strategy, cfg.Pool.AccountOrder)
 
+	// 平台适配器 Registry（阶段 1/2：模型契约 + 错误分类 / hint）。装配期创建一次，
+	// HTTP handler 与会话粘性选号闭包共用同一实例，避免解析规则与 realm 域漂移。
+	adapters, err := adapter.NewRegistry(workbuddy.PlatformID)
+	if err != nil {
+		log.Fatalf("init adapter registry: %v", err)
+	}
+	if err := adapters.Register(workbuddy.NewWithVersion(appVersion)); err != nil {
+		log.Fatalf("register workbuddy adapter: %v", err)
+	}
+
 	// 会话粘性路由（可配关闭）。
 	var sessRouter *session.Router
 	redisMode := "noop"
@@ -121,7 +134,7 @@ func main() {
 			Available:  p.AvailableUIDs,
 			// realm 感知闭包：带前缀模型名按 realm 过滤可用账号（跨 realm 不泄漏）；
 			// 裸名走 cn（现状零回归）。闭包内部 resolveModel 剥前缀，再按 realm 过滤。
-			AvailableForModel: realmAwareAvailableForModel(p),
+			AvailableForModel: realmAwareAvailableForModel(p, adapters),
 		})
 		sessRouter.LoadFromStore() // 启动时从 Redis 恢复粘性（读操作仅此处）
 		sessRouter.StartGC()
@@ -330,6 +343,7 @@ func main() {
 	h := server.NewHandler(server.Config{
 		Pool:         p,
 		Upstream:     up,
+		Adapters:     adapters,
 		APIKey:       cfg.APIKey,
 		Session:      sessRouter,
 		StickyCount:  sessCount,
@@ -365,9 +379,15 @@ func main() {
 	// 异步执行：不阻塞监听启动；失败仅记日志（下一轮懒触发或本轮重试仍可补上）。
 	go warmModelRates(ctx, up, p)
 
+	var handler http.Handler = h
+	if token := os.Getenv("WB2A_GATEWAY_TOKEN"); token != "" {
+		handler = httpauth.RequireServiceToken(token, handler)
+		log.Printf("gateway service-token authentication enabled")
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           h,
+		Handler:           handler,
 		ReadHeaderTimeout: 30 * time.Second,
 		// ReadTimeout 覆盖整个请求读取（含 body 上传）：防慢速 body 拖死连接。
 		// 请求体已无网关侧上限（max_body_mb 移除）。缺省 300s（issue #100：旧固定

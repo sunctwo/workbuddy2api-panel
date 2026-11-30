@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/linguo2625469/workbuddy2api-panel/internal/adapter"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/pool"
 	"github.com/linguo2625469/workbuddy2api-panel/internal/server"
 )
@@ -16,9 +17,12 @@ import (
 //
 // 返回列表可能对快过期账号重复同一 UID，作为虚拟实例权重；会话哈希分配无需感知
 // 权重细节，已有绑定的快路径仍直接返回原账号，不做迁移。
-func realmAwareAvailableForModel(p *pool.Pool) func(model string) []string {
+//
+// adapters 与 server.Config.Adapters 是装配期创建的同一 Registry：粘性选号域与
+// HTTP 解析必须同源，否则同一模型名可能被两套规则映射到不同 realm。
+func realmAwareAvailableForModel(p *pool.Pool, adapters *adapter.Registry) func(model string) []string {
 	return func(model string) []string {
-		realm, bare := server.ResolveModel(model)
+		realm, bare, _ := server.ResolveModelWithRegistry(adapters, model)
 		return p.WeightedAvailableUIDsForModelRealm(bare, realm)
 	}
 }

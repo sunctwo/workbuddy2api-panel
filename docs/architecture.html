@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>workbuddy2api-panel · 解耦目标架构 · v1.1</title>
+<title>workbuddy2api-panel · 微服务目标架构 · v1.4</title>
 <script>
 (function () {
   'use strict';
@@ -474,6 +474,7 @@
   .tag.future{color:var(--orange)}
   .tag.boundary{color:var(--ink)}
   .tag.rule{color:var(--red)}
+  .tag.done{color:var(--blue)}
   .node-title{
     font-size:12.5px;
     font-weight:660;
@@ -742,7 +743,7 @@
     text-align:right;
     white-space:nowrap;
   }
-  /* ===== v1.1 change panel ===== */
+  /* ===== v1.4 change panel ===== */
   .change-panel{
     position:sticky;
     top:0;
@@ -834,7 +835,7 @@
   .change-list b{color:var(--ink);font-weight:650}
   body.change-panel-collapsed .change-list{display:none}
 
-  /* ===== v1.1 change markers ===== */
+  /* ===== v1.4 change markers ===== */
   .node.chg{outline:2px dashed var(--change);outline-offset:3px}
   .node.chg.hl{outline:2px solid var(--blue)}
   .edge.chg{stroke-dasharray:7 5}
@@ -1143,21 +1144,22 @@
     <div class="change-head">
       <div class="change-title">
         <b>本次变更</b>
-        <span class="change-version">v1.1</span>
-        <span class="change-date">2026-11-29</span>
-        <span class="chg-note">交付规范 v1.1</span>
+        <span class="change-version">v1.4</span>
+        <span class="change-date">2026-11-30</span>
+        <span class="chg-note">阶段3 · 网关与 WorkBuddy 适配器微服务化</span>
       </div>
       <div class="change-actions">
         <button class="change-btn" id="themeToggle" type="button" aria-pressed="false" aria-label="切换深色与浅色主题">主题：浅色</button>
-        <button class="change-btn" id="toggleChanges" type="button" aria-pressed="false" aria-label="隐藏 v1.1 变更高亮">隐藏高亮</button>
+        <button class="change-btn" id="toggleChanges" type="button" aria-pressed="false" aria-label="隐藏 v1.4 变更高亮">隐藏高亮</button>
         <button class="change-btn" id="toggleChangePanel" type="button" aria-expanded="true" aria-controls="changeList">收起</button>
       </div>
     </div>
     <ul class="change-list" id="changeList">
-      <li><b>主题与变更追踪：</b>新增深/浅主题（全部颜色走 CSS 变量）、v1.1 变更高亮/隐藏开关、底部变更台账。</li>
-      <li><b>部署落点：</b>补充工作目录、容器/进程、镜像、7863 端口、三个 bind mount、健康检查口径与回滚方式。</li>
-      <li><b>健康检查口径：</b>Compose 改为 <code>/panel/</code> 存活探针；<code>/healthz</code> 保留业务就绪语义，无可用账号时 503。</li>
-      <li><b>架构级判断：</b>新增分层与跨层调用、模块边界、状态权威源、生命周期、独立进程取舍的判断区。</li>
+      <li><b>双进程：</b>新增平台无关 <code>gateway</code> 与 WorkBuddy 适配服务 <code>wb2api-workbuddy</code>；旧 <code>cmd/server</code> 仍是完整单二进制兼容入口。</li>
+      <li><b>对外边界：</b>Compose 仅发布网关 <code>7863</code>；适配器 <code>7864</code> 只在内部网络监听，可要求 <code>X-WB2A-Service-Token</code>，<code>/livez</code> 保持无鉴权存活探针。</li>
+      <li><b>网关能力：</b>API Key、默认 / 显式平台路由、模型前缀剥离、多适配器模型聚合、SSE 透明转发、<code>/readyz</code> 并发就绪检查；不持有凭证、state 或上游协议依赖。</li>
+      <li><b>状态归属：</b><code>auths/</code>、<code>data/</code>、<code>config.json</code> 只挂载到 WorkBuddy 适配器；网关无状态，可独立重启与横向扩展。</li>
+      <li><b>图面变更：</b>v1.3 高亮撤销并入台账；v1.4 高亮双服务、内网调用、服务令牌、SSE、模型聚合与状态挂载边界。</li>
     </ul>
   </div>
 </div>
@@ -1165,24 +1167,25 @@
 
   <header class="masthead">
     <div class="masthead-main">
-      <div class="kicker">WORKBUDDY2API-PANEL / ARCHITECTURE SHEET / V1.1</div>
-      <h1>核心中转 + 内置平台适配器</h1>
-      <p class="lede">面向“平台无关核心中转 + 可插拔平台适配”的目标架构。方案 1 保持单二进制部署，用 <span class="mono">port.Adapter</span> 与 <span class="mono">Adapter Registry</span> 隔离平台实现，并为未来独立适配器进程预留同一套契约。v1.1 补齐主题、变更追踪、部署落点与架构级判断。</p>
+      <div class="kicker">WORKBUDDY2API-PANEL / ARCHITECTURE SHEET / V1.4</div>
+      <h1>核心网关 + 平台适配微服务</h1>
+      <p class="lede">阶段3 将阶段1/2 的内置适配边界升级为双进程：<span class="mono">gateway</span> 只做平台无关的 API 入口、路由、模型聚合与 SSE 转发；<span class="mono">wb2api-workbuddy</span> 保留 WorkBuddy 协议、凭证、state、账号池、面板和调度器。Compose 仅对外发布 7863，适配器 7864 仅内网可达；旧单二进制模式继续保留用于兼容与回滚。</p>
     </div>
     <div class="titleblock" aria-label="图纸信息">
       <div><span>DWG NO.</span><b>WB2A-ARCH-01</b></div>
-      <div><span>REV</span><b>1.1</b></div>
-      <div><span>BASE</span><b>73a7560</b></div>
+      <div><span>REV</span><b>1.4</b></div>
+      <div><span>BASE</span><b>8ff8aa8 + WT</b></div>
       <div><span>SCALE</span><b>NTS</b></div>
-      <div><span>MODE</span><b>单二进制兼容</b></div>
-      <div><span>DATE</span><b>2026-11-29</b></div>
+      <div><span>MODE</span><b>Compose 双服务</b></div>
+      <div><span>DATE</span><b>2026-11-30</b></div>
     </div>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="架构视图">
-    <button class="tab" id="tab-current" type="button" role="tab" aria-selected="false" aria-controls="view-current" data-view-btn="current" tabindex="-1"><span class="tab-no">01</span> 现状单体</button>
-    <button class="tab" id="tab-target" type="button" role="tab" aria-selected="true" aria-controls="view-target" data-view-btn="target" tabindex="0"><span class="tab-no">02</span> 方案1目标 · 内置适配器</button>
-    <button class="tab" id="tab-future" type="button" role="tab" aria-selected="false" aria-controls="view-future" data-view-btn="future" tabindex="-1"><span class="tab-no">03</span> 未来独立进程</button>
+    <button class="tab" id="tab-current" type="button" role="tab" aria-selected="false" aria-controls="view-current" data-view-btn="current" tabindex="-1"><span class="tab-no">01</span> 阶段0基线</button>
+    <button class="tab" id="tab-target" type="button" role="tab" aria-selected="false" aria-controls="view-target" data-view-btn="target" tabindex="-1"><span class="tab-no">02</span> 阶段1/2 · 内置适配器</button>
+    <button class="tab" id="tab-microservices" type="button" role="tab" aria-selected="true" aria-controls="view-microservices" data-view-btn="microservices" tabindex="0"><span class="tab-no">03</span> 当前 · 网关 + 适配微服务</button>
+    <button class="tab" id="tab-future" type="button" role="tab" aria-selected="false" aria-controls="view-future" data-view-btn="future" tabindex="-1"><span class="tab-no">04</span> 后续 · 多平台扩展</button>
   </nav>
 
   <div class="toolbar">
@@ -1205,12 +1208,12 @@
   <section class="view" id="view-current" role="tabpanel" aria-labelledby="tab-current" hidden>
     <div class="view-head">
       <div>
-        <div class="view-title-line"><span class="view-no">01 / CURRENT</span><h2>现状单体：server 直接依赖 pool / upstream</h2></div>
-        <p class="view-sub">单进程、单镜像。管理面板与 WorkBuddy 上游 client 编译期耦合；没有 Adapter / Registry 边界，替换平台需要改核心。</p>
+        <div class="view-title-line"><span class="view-no">01 / BASELINE</span><h2>阶段0基线：server 直接依赖 pool / upstream</h2></div>
+        <p class="view-sub">单进程、单镜像的改造前基线。管理面板与 WorkBuddy 上游 client 编译期耦合；没有 Adapter / Registry 边界。阶段1 已新增模型契约层，见 02 视图。</p>
         <div class="view-badges">
           <span class="badge">internal/server → internal/pool → internal/upstream</span>
           <span class="badge">panel 直接读 pool / upstream</span>
-          <span class="badge red">无 Adapter / Registry</span>
+          <span class="badge red">阶段0：无 Adapter / Registry</span>
         </div>
       </div>
     </div>
@@ -1347,40 +1350,44 @@
   <!-- ======================================================================
        02 方案1目标
        ====================================================================== -->
-  <section class="view" id="view-target" role="tabpanel" aria-labelledby="tab-target">
+  <section class="view" id="view-target" role="tabpanel" aria-labelledby="tab-target" hidden>
     <div class="view-head">
       <div>
         <div class="view-title-line"><span class="view-no">02 / TARGET</span><h2>方案1目标：核心 + 内置 WorkBuddy Adapter</h2></div>
-        <p class="view-sub">单二进制部署不变。核心只依赖 <span class="mono">port.Adapter</span>；WorkBuddy 实现内置在 <span class="mono">internal/adapters/workbuddy</span>；旧 API 与旧模型协议作为兼容面保留。</p>
+        <p class="view-sub">单二进制部署不变。核心只依赖 <span class="mono">port.Adapter</span> 与中性错误 DTO；WorkBuddy 实现内置在 <span class="mono">internal/adapters/workbuddy</span>。阶段1 已切模型解析与 <span class="mono">/v1/models</span> 身份；阶段2 已切聊天 HTTP / SSE error 帧分类、池策略和聊天 HTTP hint。聊天转发、SSE 传输与 SSE hint、刷新、搜索仍待迁移。</p>
         <div class="view-badges">
-          <span class="badge blue">新增边界：port.Adapter + Registry</span>
+          <span class="badge blue">阶段1 已实现：模型契约 + Registry</span>
+          <span class="badge blue">阶段2 已实现：错误分类 + 池策略 + hint</span>
           <span class="badge">Docker 单二进制边界</span>
           <span class="badge">单进程 · 单镜像 · 单版本</span>
           <span class="badge red">core 禁止 import platform</span>
           <span class="badge">回滚 = 换回旧二进制</span>
-          <span class="chg-badge">v1.1 标注：部署落点 / 健康检查口径</span>
         </div>
       </div>
     </div>
     <div class="canvas-shell">
-      <div class="canvas-note"><span><b>图 02</b> · 目标依赖方向：clients → core → port.Adapter → WorkBuddy Adapter → upstream</span><span>横向滚动查看全图 →</span></div>
+      <div class="canvas-note"><span><b>图 02</b> · 目标依赖方向：clients → core → Registry → port 错误契约 → WorkBuddy Adapter → upstream；v1.3 已落地模型与错误分类边界</span><span>横向滚动查看全图 →</span></div>
       <div class="canvas-wrap" tabindex="0" aria-label="方案1目标架构图，可横向滚动">
-        <div class="diagram" style="height:880px">
+        <div class="diagram" style="height:940px">
 
-          <div class="zone strong chg" style="left:220px;top:36px;width:760px;height:820px" title="v1.1：部署落点容器边界 workbuddy2api :7863">
-            <span class="zone-label">DOCKER · 单二进制边界 · wb2api :7863 <span class="chg-note">v1.1 部署落点</span></span>
+          <div class="zone strong" style="left:220px;top:36px;width:760px;height:860px" title="部署基线：容器边界 workbuddy2api :7863（v1.3 未改）">
+            <span class="zone-label">DOCKER · 单二进制边界 · wb2api :7863</span>
           </div>
 
-          <svg class="edges" viewBox="0 0 1240 880" aria-hidden="true">
+          <svg class="edges" viewBox="0 0 1240 940" aria-hidden="true">
             <path class="edge data" d="M194 245 H214 V144 H244" data-from="t-clients" data-to="t-http" marker-end="url(#arrow-data)"/>
             <text class="edge-label" x="198" y="190">HTTPS / SSE</text>
 
             <path class="edge data" d="M394 192 V218" data-from="t-http" data-to="t-model" marker-end="url(#arrow-data)"/>
-            <path class="edge data" d="M394 310 V328" data-from="t-model" data-to="t-pool" marker-end="url(#arrow-data)"/>
+            <path class="edge control" d="M244 168 H224 V498 H244" data-from="t-http" data-to="t-registry" marker-end="url(#arrow-control)"/>
+            <text class="edge-label control" x="226" y="470">classify</text>
+            <path class="edge data" d="M394 316 V328" data-from="t-model" data-to="t-pool" marker-end="url(#arrow-data)"/>
             <path class="edge data" d="M394 428 V454" data-from="t-pool" data-to="t-registry" marker-end="url(#arrow-data)"/>
-            <path class="edge data" d="M394 532 V558" data-from="t-registry" data-to="t-port" marker-end="url(#arrow-data)"/>
+            <path class="edge data" d="M394 542 V558" data-from="t-registry" data-to="t-port" marker-end="url(#arrow-data)"/>
 
             <path class="edge control" d="M544 598 H572 V491 H584" data-from="t-port" data-to="t-adapter" marker-end="url(#arrow-control)"/>
+            <path class="edge control" d="M584 491 H578 V378 H544" data-from="t-adapter" data-to="t-pool" marker-end="url(#arrow-control)"/>
+            <text class="edge-label control" x="546" y="448">policy</text>
 
             <path class="edge data" d="M714 554 V584" data-from="t-adapter" data-to="t-upstream" marker-end="url(#arrow-data)"/>
             <path class="edge data" d="M844 656 H920 V423 H1010" data-from="t-upstream" data-to="t-external" marker-end="url(#arrow-data)"/>
@@ -1400,17 +1407,15 @@
             <path class="edge data" d="M544 378 H566 V364 H584" data-from="t-pool" data-to="t-recoders" marker-end="url(#arrow-data)"/>
             <text class="edge-label" x="546" y="354">usage</text>
 
-            <path class="edge data chg" d="M244 378 H232 V798 H244" data-from="t-pool" data-to="t-state" marker-end="url(#arrow-data)">
-              <title>v1.1 部署落点：state 持久化到 ./data → /app/data</title>
+            <path class="edge data" d="M244 378 H232 V848 H244" data-from="t-pool" data-to="t-state" marker-end="url(#arrow-data)">
+              <title>state 持久化到 ./data → /app/data（部署基线未改）</title>
             </path>
             <text class="edge-label" x="238" y="610">state</text>
-            <text class="edge-label chg-note" x="238" y="622">v1.1 卷落点</text>
 
-            <path class="edge data chg" d="M844 799 H860 V700 H844" data-from="t-auths" data-to="t-upstream" marker-end="url(#arrow-data)">
-              <title>v1.1 部署落点：凭证持久化到 ./auths → /app/auths</title>
+            <path class="edge data" d="M844 799 H860 V700 H844" data-from="t-auths" data-to="t-upstream" marker-end="url(#arrow-data)">
+              <title>凭证持久化到 ./auths → /app/auths（部署基线未改）</title>
             </path>
             <text class="edge-label" x="866" y="746">read</text>
-            <text class="edge-label chg-note" x="866" y="758">v1.1 卷落点</text>
           </svg>
 
           <div class="node external" style="left:24px;top:170px;width:170px;height:150px" data-node="t-clients" data-depends="t-http" tabindex="0" role="button" aria-label="OpenAI 与 Anthropic 客户端">
@@ -1424,42 +1429,42 @@
             </div>
           </div>
 
-          <div class="node chg" style="left:244px;top:96px;width:300px;height:96px" data-node="t-http" data-depends="t-model,t-recoders" tabindex="0" role="button" aria-label="核心 HTTP 与 OpenAI 兼容层" title="v1.1：/healthz 保留业务就绪语义，无可用账号返回 503">
+          <div class="node" style="left:244px;top:96px;width:300px;height:96px" data-node="t-http" data-depends="t-model,t-recoders,t-registry" tabindex="0" role="button" aria-label="核心 HTTP 与 OpenAI 兼容层" title="v1.3：聊天 HTTP 分类与 hint、SSE error 帧池策略经 Registry；SSE 传输与 SSE hint 仍在 upstream">
             <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-http</span></div>
             <div class="node-title">核心 HTTP/OpenAI 兼容层</div>
             <div class="node-path">internal/server</div>
-            <div class="node-note">鉴权 / SSE / 错误响应；<b>/healthz</b> 业务就绪（无可用账号 503）</div>
+            <div class="node-note">鉴权 / SSE / 错误响应；<b>HTTP 分类 + hint / error 帧池策略</b> 经 Adapter；<b>/healthz</b> 无可用账号 503</div>
           </div>
 
-          <div class="node" style="left:244px;top:218px;width:300px;height:92px" data-node="t-model" data-depends="t-pool" tabindex="0" role="button" aria-label="模型解析">
+          <div class="node" style="left:244px;top:218px;width:300px;height:98px" data-node="t-model" data-depends="t-pool" tabindex="0" role="button" aria-label="模型解析（Registry）">
             <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-model</span></div>
             <div class="node-title">模型解析</div>
             <div class="node-path">internal/server/resolve_model.go</div>
-            <div class="node-note">cn:/global: 别名 + platform/selector；owned_by=workbuddy 不变</div>
+            <div class="node-note">经 Registry；cn:/global:/裸名行为不变；nil 回退旧解析</div>
           </div>
 
           <div class="node" style="left:244px;top:328px;width:300px;height:100px" data-node="t-pool" data-depends="t-registry,t-state" tabindex="0" role="button" aria-label="账号池、路由、租约、会话">
             <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-pool</span></div>
             <div class="node-title">账号池/路由/租约/会话</div>
             <div class="node-path">internal/pool</div>
-            <div class="node-note">选号 / 冷却 / 熔断 / 在途 / sticky；账号键按 platform 命名空间</div>
+            <div class="node-note">选号 / 冷却 / 熔断 / 在途 / sticky；<b>v1.3 消费中性错误策略</b>，状态格式不变</div>
           </div>
 
-          <div class="node new" style="left:244px;top:454px;width:300px;height:78px" data-node="t-registry" data-depends="t-port" tabindex="0" role="button" aria-label="Adapter Registry">
-            <div class="node-top"><span class="tag new">NEW</span><span class="node-id">t-registry</span></div>
+          <div class="node new" style="left:244px;top:454px;width:300px;height:88px" data-node="t-registry" data-depends="t-port" tabindex="0" role="button" aria-label="Adapter Registry（模型与错误能力已实现）">
+            <div class="node-top"><span class="tag done">已实现（阶段1/2）</span><span class="node-id">t-registry</span></div>
             <div class="node-title">Adapter Registry</div>
             <div class="node-path">internal/adapter/registry.go</div>
-            <div class="node-note">按 platform 查找 · 能力位 / 健康态 / 版本</div>
+            <div class="node-note">线程安全 · default / 平台前缀；<b>按模型选择 ErrorClassifier / ErrorHinter</b></div>
           </div>
 
-          <div class="node new" style="left:244px;top:558px;width:300px;height:80px" data-node="t-port" data-depends="t-adapter" tabindex="0" role="button" aria-label="port.Adapter 接口">
-            <div class="node-top"><span class="tag new">NEW</span><span class="node-id">t-port</span></div>
-            <div class="node-title">port.Adapter</div>
-            <div class="node-path">internal/port</div>
-            <div class="node-note">Go interface；只暴露 DTO / 错误契约，不泄露平台类型</div>
+          <div class="node new" style="left:244px;top:558px;width:300px;height:80px" data-node="t-port" data-depends="t-adapter" tabindex="0" role="button" aria-label="port 模型与错误契约（已实现）">
+            <div class="node-top"><span class="tag done">已实现（阶段1/2）</span><span class="node-id">t-port</span></div>
+            <div class="node-title">port.Adapter + Error DTO</div>
+            <div class="node-path">internal/port/model.go · error.go</div>
+            <div class="node-note">模型解析 / 公开 ID；<b>ErrorClass / PlatformError / Classifier / Hinter</b></div>
           </div>
 
-          <div class="node panel chg" style="left:584px;top:96px;width:260px;height:176px" data-node="t-panel" data-depends="t-registry,t-pool,t-recoders" tabindex="0" role="button" aria-label="管理面板与能力位" title="v1.1：Compose 存活探针 GET /panel/">
+          <div class="node panel" style="left:584px;top:96px;width:260px;height:176px" data-node="t-panel" data-depends="t-registry,t-pool,t-recoders" tabindex="0" role="button" aria-label="管理面板与能力位">
             <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-panel</span></div>
             <div class="node-title">管理面板与能力位</div>
             <div class="node-path">internal/panel</div>
@@ -1467,7 +1472,7 @@
               <span>4 个 go:embed 静态资源</span>
               <span>41 条 /panel/api/* · legacy facade</span>
               <span>meta + capabilities 驱动 UI</span>
-              <span class="chg-note">v1.1 · Compose liveness GET /panel/</span>
+              <span>Bearer 管理面不变</span>
             </div>
           </div>
 
@@ -1478,35 +1483,35 @@
             <div class="node-note">事件按 platform 命名空间；面板只读展示</div>
           </div>
 
-          <div class="node new" style="left:584px;top:428px;width:260px;height:126px" data-node="t-adapter" data-depends="t-upstream" tabindex="0" role="button" aria-label="WorkBuddy Adapter">
-            <div class="node-top"><span class="tag new">NEW</span><span class="node-id">t-adapter</span></div>
+          <div class="node new" style="left:584px;top:428px;width:260px;height:126px" data-node="t-adapter" data-depends="t-upstream" tabindex="0" role="button" aria-label="WorkBuddy Adapter（模型与错误契约已实现）">
+            <div class="node-top"><span class="tag done">已实现（阶段1/2）</span><span class="node-id">t-adapter</span></div>
             <div class="node-title">WorkBuddy Adapter</div>
             <div class="node-path">internal/adapters/workbuddy</div>
-            <div class="node-note">实现 port.Adapter；登录 / 任务 / 积分 / 模型目录 / 错误归一</div>
+            <div class="node-note"><b>模型：</b>解析 / 公开 ID / owned_by；<b>错误：</b>HTTP / SSE 帧分类、池元数据、聊天 HTTP gateway_hint</div>
           </div>
 
           <div class="node" style="left:584px;top:584px;width:260px;height:144px" data-node="t-upstream" data-depends="t-external,t-auths,t-recoders" tabindex="0" role="button" aria-label="WorkBuddy 上游、认证、维护">
-            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-upstream</span></div>
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="tag future">FUTURE · 聊天/SSE 传输</span><span class="node-id">t-upstream</span></div>
             <div class="node-title">WorkBuddy upstream/auth/maintenance</div>
             <div class="node-path">internal/upstream + login/import/tasks</div>
-            <div class="node-note">协议 / OAuth / 签到保活 / 任务；约 10,291 行，迁入适配器侧</div>
+            <div class="node-note">协议 / OAuth / 签到保活 / 维护任务；聊天转发、SSE 传输与 SSE hint、刷新与搜索仍走兼容链路</div>
           </div>
 
-          <div class="node chg" style="left:584px;top:754px;width:260px;height:90px" data-node="t-auths" data-depends="" tabindex="0" role="button" aria-label="认证凭证" title="v1.1：bind mount ./auths → /app/auths">
+          <div class="node" style="left:584px;top:754px;width:260px;height:90px" data-node="t-auths" data-depends="" tabindex="0" role="button" aria-label="认证凭证">
             <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-auths</span></div>
             <div class="node-title">auths 凭证</div>
             <div class="node-path">auths/workbuddy-*.json</div>
             <div class="node-note">旧版 glob 不变；由适配器读写 · <b>./auths → /app/auths</b></div>
           </div>
 
-          <div class="node chg" style="left:244px;top:758px;width:300px;height:80px" data-node="t-state" data-depends="" tabindex="0" role="button" aria-label="状态文件与 Redis" title="v1.1：bind mount ./data → /app/data">
+          <div class="node" style="left:244px;top:808px;width:300px;height:80px" data-node="t-state" data-depends="" tabindex="0" role="button" aria-label="状态文件与 Redis">
             <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">t-state</span></div>
             <div class="node-title">state.json/Redis</div>
             <div class="node-path">data/state.json · upstash（可选）</div>
             <div class="node-note">单平台 state v1 不迁移 · <b>./data → /app/data</b></div>
           </div>
 
-          <div class="rulebox" style="left:244px;top:652px;width:600px;height:90px" role="note" aria-label="边界规则">
+          <div class="rulebox" style="left:244px;top:652px;width:330px;height:146px" role="note" aria-label="边界规则">
             <b>BOUNDARY RULES</b>
             <div><code>core 禁止 import platform</code>：核心编译依赖只允许指向 <code>internal/port</code>，不得 import <code>internal/upstream</code> 或 <code>internal/adapters/*</code>。</div>
             <div><code>config.json</code>：新键优先、旧键兼容；回滚 = 换回旧二进制，不迁移 state。</div>
@@ -1529,13 +1534,163 @@
   </section>
 
   <!-- ======================================================================
-       03 未来独立进程
+       03 当前微服务部署
+       ====================================================================== -->
+  <section class="view" id="view-microservices" role="tabpanel" aria-labelledby="tab-microservices">
+    <div class="view-head">
+      <div>
+        <div class="view-title-line"><span class="view-no">03 / CURRENT</span><h2>当前微服务：gateway + wb2api-workbuddy</h2></div>
+        <p class="view-sub">网关与平台适配器已拆成两个进程、同一镜像内的两个入口。客户端只访问网关 <span class="mono">:7863</span>；网关通过内部 HTTP/SSE 调用 WorkBuddy 适配器 <span class="mono">:7864</span>，并按配置注入服务令牌。网关不依赖 WorkBuddy 上游、认证或账号池实现。</p>
+        <div class="view-badges">
+          <span class="badge blue">仅 gateway 对外 7863</span>
+          <span class="badge blue">adapter 7864 仅内部网络</span>
+          <span class="badge blue">X-WB2A-Service-Token</span>
+          <span class="badge blue">SSE FlushInterval=-1</span>
+          <span class="badge">凭证 / state 只归适配器</span>
+          <span class="badge">旧单二进制入口保留</span>
+          <span class="chg-badge">v1.4 当前高亮：双服务 / 内网调用 / 状态归属</span>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-shell">
+      <div class="canvas-note"><span><b>图 03</b> · Compose 双服务部署与请求 / 状态边界</span><span>横向滚动查看全图 →</span></div>
+      <div class="canvas-wrap" tabindex="0" aria-label="当前微服务架构图，可横向滚动">
+        <div class="diagram" style="height:820px">
+
+          <div class="zone strong chg" style="left:240px;top:36px;width:330px;height:724px">
+            <span class="zone-label">CONTAINER · wb2api · /app/gateway · 无状态</span>
+          </div>
+          <div class="zone strong chg" style="left:620px;top:36px;width:360px;height:724px">
+            <span class="zone-label">CONTAINER · wb2api-workbuddy · /app/wb2api · 状态权威</span>
+          </div>
+
+          <svg class="edges" viewBox="0 0 1240 820" aria-hidden="true">
+            <path class="edge data chg" d="M194 226 H214 V156 H270" data-from="m-clients" data-to="m-api" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="202" y="206">HTTPS / SSE · 7863</text>
+
+            <path class="edge data chg" d="M405 216 V270" data-from="m-api" data-to="m-route" marker-end="url(#arrow-data)"/>
+            <path class="edge data chg" d="M405 370 V440" data-from="m-route" data-to="m-models" marker-end="url(#arrow-data)"/>
+            <path class="edge control chg" d="M405 530 V580" data-from="m-models" data-to="m-ready" marker-end="url(#arrow-control)"/>
+
+            <path class="edge data chg" d="M540 320 H620 V176 H650" data-from="m-route" data-to="m-adapter" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="548" y="306">HTTP/SSE · 7864</text>
+            <text class="edge-label chg-note" x="548" y="345">Service-Token</text>
+
+            <path class="edge data chg" d="M950 176 H986 V220 H1020" data-from="m-adapter" data-to="m-upstream" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="958" y="204">HTTPS</text>
+
+            <path class="edge control chg" d="M800 226 V280" data-from="m-adapter" data-to="m-pool" marker-end="url(#arrow-control)"/>
+            <path class="edge control chg" d="M950 315 H970 V420 H950" data-from="m-pool" data-to="m-panel" marker-end="url(#arrow-control)"/>
+            <path class="edge control chg" d="M650 315 H630 V500 H650" data-from="m-pool" data-to="m-scheduler" marker-end="url(#arrow-control)"/>
+
+            <path class="edge data chg" d="M770 226 V610 H720 V630" data-from="m-adapter" data-to="m-auths" marker-end="url(#arrow-data)"/>
+            <path class="edge data chg" d="M830 226 V610 H880 V630" data-from="m-adapter" data-to="m-state" marker-end="url(#arrow-data)"/>
+            <text class="edge-label" x="686" y="598">bind mount</text>
+          </svg>
+
+          <div class="node external" style="left:24px;top:170px;width:170px;height:112px" data-node="m-clients" data-depends="m-api" tabindex="0" role="button" aria-label="OpenAI 与 Anthropic 客户端">
+            <div class="node-top"><span class="tag boundary">EXTERNAL</span><span class="node-id">m-clients</span></div>
+            <div class="node-title">OpenAI / Anthropic 客户端</div>
+            <div class="node-path">仅访问网关 :7863</div>
+            <div class="node-note">chat · search · models<br>Authorization Bearer</div>
+          </div>
+
+          <div class="node new chg" style="left:270px;top:96px;width:270px;height:120px" data-node="m-api" data-depends="m-route,m-models,m-ready" tabindex="0" role="button" aria-label="平台无关 HTTP 网关">
+            <div class="node-top"><span class="tag boundary">NEW PROCESS</span><span class="node-id">m-api</span></div>
+            <div class="node-title">平台无关 HTTP 网关</div>
+            <div class="node-path">internal/gateway · cmd/gateway</div>
+            <div class="node-note">API Key · ReverseProxy · SSE 透传<br>/healthz · /readyz · /v1/models</div>
+          </div>
+
+          <div class="node new chg" style="left:270px;top:270px;width:270px;height:100px" data-node="m-route" data-depends="m-adapter" tabindex="0" role="button" aria-label="默认与显式平台路由">
+            <div class="node-top"><span class="tag boundary">ROUTING</span><span class="node-id">m-route</span></div>
+            <div class="node-title">默认 / 显式平台路由</div>
+            <div class="node-path">X-WB2A-Platform · model 前缀</div>
+            <div class="node-note">platform:cn:model → cn:model<br>默认适配器未指定时取首个</div>
+          </div>
+
+          <div class="node new chg" style="left:270px;top:440px;width:270px;height:90px" data-node="m-models" data-depends="m-adapter" tabindex="0" role="button" aria-label="模型聚合">
+            <div class="node-top"><span class="tag boundary">AGGREGATE</span><span class="node-id">m-models</span></div>
+            <div class="node-title">模型列表聚合</div>
+            <div class="node-path">单适配器原样 · 多适配器去重排序</div>
+            <div class="node-note">data[].id · owned_by 保持透传</div>
+          </div>
+
+          <div class="node new chg" style="left:270px;top:580px;width:270px;height:80px" data-node="m-ready" data-depends="m-adapter" tabindex="0" role="button" aria-label="就绪检查">
+            <div class="node-top"><span class="tag boundary">READINESS</span><span class="node-id">m-ready</span></div>
+            <div class="node-title">并发适配器就绪检查</div>
+            <div class="node-path">GET /readyz → adapter /livez</div>
+            <div class="node-note">全部可达才 200</div>
+          </div>
+
+          <div class="node new chg" style="left:650px;top:96px;width:300px;height:130px" data-node="m-adapter" data-depends="m-pool,m-panel,m-scheduler,m-auths,m-state,m-upstream" tabindex="0" role="button" aria-label="WorkBuddy 适配服务">
+            <div class="node-top"><span class="tag boundary">PLATFORM SERVICE</span><span class="node-id">m-adapter</span></div>
+            <div class="node-title">WorkBuddy 适配服务</div>
+            <div class="node-path">cmd/server · :7864 · /livez</div>
+            <div class="node-note">WorkBuddy 协议 · 模型解析 · 错误分类<br>服务令牌鉴权 · 账号池 · 面板 · 调度</div>
+          </div>
+
+          <div class="node" style="left:650px;top:280px;width:300px;height:90px" data-node="m-pool" data-depends="m-adapter,m-state" tabindex="0" role="button" aria-label="账号池与会话">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">m-pool</span></div>
+            <div class="node-title">账号池 / 路由 / 租约 / 会话</div>
+            <div class="node-path">internal/pool · state v1</div>
+            <div class="node-note">仅适配器可访问；对外不暴露</div>
+          </div>
+
+          <div class="node" style="left:650px;top:420px;width:300px;height:80px" data-node="m-panel" data-depends="m-pool,m-upstream" tabindex="0" role="button" aria-label="管理面板">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">m-panel</span></div>
+            <div class="node-title">管理面板 / 管理 API</div>
+            <div class="node-path">经网关 /panel/ 访问</div>
+            <div class="node-note">41 条旧管理路径保持兼容</div>
+          </div>
+
+          <div class="node" style="left:650px;top:500px;width:300px;height:80px" data-node="m-scheduler" data-depends="m-upstream,m-state" tabindex="0" role="button" aria-label="调度与维护任务">
+            <div class="node-top"><span class="tag reuse">REUSE</span><span class="node-id">m-scheduler</span></div>
+            <div class="node-title">签到 / 成长 / 余额刷新调度</div>
+            <div class="node-path">适配器进程内生命周期</div>
+            <div class="node-note">不随网关横向扩容重复运行</div>
+          </div>
+
+          <div class="node" style="left:650px;top:630px;width:140px;height:90px" data-node="m-auths" data-depends="m-adapter" tabindex="0" role="button" aria-label="凭证目录">
+            <div class="node-top"><span class="tag reuse">VOLUME</span><span class="node-id">m-auths</span></div>
+            <div class="node-title">auths/</div>
+            <div class="node-path">→ /app/auths</div>
+            <div class="node-note">凭证唯一权威</div>
+          </div>
+
+          <div class="node" style="left:810px;top:630px;width:140px;height:90px" data-node="m-state" data-depends="m-adapter" tabindex="0" role="button" aria-label="状态与数据目录">
+            <div class="node-top"><span class="tag reuse">VOLUME</span><span class="node-id">m-state</span></div>
+            <div class="node-title">data/ + config</div>
+            <div class="node-path">→ /app/data · /app/config.json</div>
+            <div class="node-note">state / usage / reqlog</div>
+          </div>
+
+          <div class="node external" style="left:1020px;top:170px;width:190px;height:112px" data-node="m-upstream" data-depends="" tabindex="0" role="button" aria-label="WorkBuddy 上游平台">
+            <div class="node-top"><span class="tag boundary">UPSTREAM</span><span class="node-id">m-upstream</span></div>
+            <div class="node-title">WorkBuddy 上游</div>
+            <div class="node-path">CN / global 双域</div>
+            <div class="node-note">只有适配器持有上游协议知识</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+    <div class="note-grid">
+      <div class="note-card"><h3>边界判断</h3><p><code>internal/gateway</code> 只允许依赖标准库与 <code>internal/httpauth</code>；不得 import <code>internal/upstream</code>、<code>internal/auth</code> 或具体适配器。平台知识下沉后，新增平台不需要修改网关路由与 SSE 传输。</p></div>
+      <div class="note-card"><h3>状态权威</h3><p>网关无持久化、无凭证、无账号池。WorkBuddy 适配器独占 <code>auths/</code>、<code>data/</code> 与 <code>config.json</code>；调度器只在适配器进程运行，避免网关多副本造成重复签到或刷新。</p></div>
+      <div class="note-card"><h3>兼容与回滚</h3><p>旧 <code>cmd/server</code> 仍是完整单二进制入口，旧 API、面板路径、state v1 与错误码不变。Compose 双服务升级失败时，可回退旧镜像或旧单二进制启动方式；不迁移凭证与 state。</p></div>
+      <div class="note-card"><h3>成本与风险</h3><p>多一个进程与一次内网转发，换取平台边界、独立扩缩容和故障隔离。当前服务间为 HTTP + 可选共享令牌，未做 mTLS；生产若跨主机，应把内网 7864 限制到专用网络并启用服务令牌。</p></div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       04 后续多平台扩展
        ====================================================================== -->
   <section class="view" id="view-future" role="tabpanel" aria-labelledby="tab-future" hidden>
     <div class="view-head">
       <div>
-        <div class="view-title-line"><span class="view-no">03 / FUTURE</span><h2>未来独立进程：core 通过统一协议连接 adapter</h2></div>
-        <p class="view-sub">当出现第二个真实平台、适配器需要独立发版/回滚，或需要故障隔离时，把内置适配器替换成独立进程；核心契约不变。传输契约：<span class="mono">gRPC/HTTP + mTLS/token + deadline/backpressure</span>；凭证归适配器。</p>
+        <div class="view-title-line"><span class="view-no">04 / NEXT</span><h2>后续多平台扩展：网关保持不变，新增平台适配服务</h2></div>
+        <p class="view-sub">当前已经完成 HTTP 服务拆分。出现第二个真实平台时，只需新增实现同一外部协议的平台适配服务，并在 <span class="mono">gateway.json</span> 注册 URL / ID；后续再按安全与规模需要引入 mTLS、独立镜像与更严格的 backpressure。</p>
         <div class="view-badges">
           <span class="badge orange">gRPC/HTTP + mTLS/token</span>
           <span class="badge orange">deadline/backpressure</span>
@@ -1545,7 +1700,7 @@
       </div>
     </div>
     <div class="canvas-shell">
-      <div class="canvas-note"><span><b>图 03</b> · 进程边界：core 只持有 DTO / 路由 / 会话；平台凭证与协议留在 adapter 进程</span><span>横向滚动查看全图 →</span></div>
+      <div class="canvas-note"><span><b>图 04</b> · 后续进程边界：gateway 保持不变，新增平台适配服务只实现外部 HTTP 契约</span><span>横向滚动查看全图 →</span></div>
       <div class="canvas-wrap" tabindex="0" aria-label="未来独立进程架构图，可横向滚动">
         <div class="diagram" style="height:760px">
 
@@ -1700,16 +1855,16 @@
   </section>
 
   <!-- ======================================================================
-       部署落点 v1.1
+       部署落点基线
        ====================================================================== -->
   <section class="deploy" id="deployment" aria-label="部署落点">
-    <div class="section-title"><span><b>DEPLOYMENT</b> / 部署落点 · v1.1</span><span>workbuddy2api-refactor/ · docker compose</span></div>
+    <div class="section-title"><span><b>DEPLOYMENT</b> / 部署落点 · 当前 v1.4</span><span>workbuddy2api-refactor/ · docker compose</span></div>
     <div class="deploy-strip">
-      <div class="deploy-box"><span>HOST / WORKDIR</span><b>workbuddy2api-refactor/</b><small>docker-compose.yml · Dockerfile；相对路径基准</small></div>
-      <div class="deploy-arrow">BIND →</div>
-      <div class="deploy-box"><span>CONTAINER / PROCESS</span><b>workbuddy2api</b><small>service wb2api · image workbuddy2api-refactor-wb2api</small></div>
-      <div class="deploy-arrow">PUBLISH →</div>
-      <div class="deploy-box"><span>PORT / LIVENESS</span><b>7863 → 7863</b><small>GET /panel/ · restart unless-stopped</small></div>
+      <div class="deploy-box"><span>HOST / WORKDIR</span><b>workbuddy2api-refactor/</b><small>docker-compose.yml · Dockerfile</small></div>
+      <div class="deploy-arrow">BUILD →</div>
+      <div class="deploy-box"><span>PUBLIC SERVICE</span><b>wb2api · gateway</b><small>container workbuddy2api · /app/gateway</small></div>
+      <div class="deploy-arrow">CALL →</div>
+      <div class="deploy-box"><span>INTERNAL SERVICE</span><b>wb2api-workbuddy</b><small>container workbuddy2api-workbuddy · /app/wb2api</small></div>
     </div>
     <div class="table-scroll">
       <table class="deploy-table">
@@ -1720,67 +1875,73 @@
           <tr class="chg-row">
             <td>工作目录</td>
             <td><code>workbuddy2api-refactor/</code></td>
-            <td class="note">新仓库根。Compose、Dockerfile、<code>./auths</code>、<code>./data</code>、<code>./config.json</code> 均相对此目录。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td class="note">Compose、Dockerfile、<code>./auths</code>、<code>./data</code>、<code>./config.json</code> 均相对此目录。</td>
+            <td class="state">v1.4 当前</td>
           </tr>
           <tr class="chg-row">
-            <td>服务 / 容器 / 进程</td>
+            <td>网关服务</td>
             <td><code>wb2api</code> → <code>workbuddy2api</code></td>
-            <td class="note">Compose service 名为 <code>wb2api</code>；<code>container_name</code> 固定为 <code>workbuddy2api</code>；主进程在容器内前台运行。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td class="note"><code>entrypoint=/app/gateway</code>；平台无关入口，不挂载凭证、state 或真实配置。</td>
+            <td class="state">v1.4 新增</td>
+          </tr>
+          <tr class="chg-row">
+            <td>平台适配服务</td>
+            <td><code>wb2api-workbuddy</code> → <code>workbuddy2api-workbuddy</code></td>
+            <td class="note"><code>entrypoint=/app/wb2api</code>；保留 WorkBuddy 协议、账号池、面板、调度器和全部状态。</td>
+            <td class="state">v1.4 新增</td>
           </tr>
           <tr class="chg-row">
             <td>镜像</td>
-            <td><span class="path">workbuddy2api-refactor-wb2api</span></td>
-            <td class="note">Compose 本地构建的默认镜像名（<code>&lt;project&gt;-&lt;service&gt;</code>）；正式发布以镜像 tag / digest 为准。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td><span class="path">workbuddy2api-refactor-wb2api</span><br><span class="path">workbuddy2api-refactor-wb2api-workbuddy</span></td>
+            <td class="note">同一 Dockerfile 构建，镜像内同时包含 <code>/app/gateway</code> 与 <code>/app/wb2api</code>；Compose 用不同 entrypoint 启动两个进程。</td>
+            <td class="state">v1.4 当前</td>
           </tr>
           <tr class="chg-row">
-            <td>端口</td>
+            <td>对外端口</td>
             <td><code>7863:7863</code></td>
-            <td class="note">宿主 7863 → 容器 7863；管理面板与 OpenAI 兼容入口共用该端口。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td class="note">只发布网关；OpenAI 兼容 API、<code>/v1/models</code>、<code>/status</code>、<code>/panel/</code> 均经网关进入。</td>
+            <td class="state">v1.4 当前</td>
           </tr>
           <tr class="chg-row">
-            <td>bind mount 1</td>
-            <td><span class="path">./auths</span> → <code>/app/auths</code></td>
-            <td class="note">凭证目录，由 WorkBuddy 适配器读写；回滚时保留原文件，不迁移格式。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td>内部端口</td>
+            <td><code>7864</code> · <code>expose</code></td>
+            <td class="note">适配器只在 Compose 内网监听，不映射宿主端口；网关通过 <code>http://wb2api-workbuddy:7864</code> 访问。</td>
+            <td class="state">v1.4 新增</td>
           </tr>
           <tr class="chg-row">
-            <td>bind mount 2</td>
-            <td><span class="path">./data</span> → <code>/app/data</code></td>
-            <td class="note">state、usage、reqlog、credithist 的落点；单平台 state v1 不迁移。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td>状态挂载</td>
+            <td><span class="path">./auths</span> → <code>/app/auths</code><br><span class="path">./data</span> → <code>/app/data</code><br><span class="path">./config.json</span> → <code>/app/config.json</code></td>
+            <td class="note">三项只挂载到 <code>wb2api-workbuddy</code>；网关无状态，不读取这些文件。</td>
+            <td class="state">v1.4 边界</td>
           </tr>
           <tr class="chg-row">
-            <td>bind mount 3</td>
-            <td><span class="path">./config.json</span> → <code>/app/config.json</code></td>
-            <td class="note">单文件 bind mount；升级前备份，配置新键优先、旧键兼容。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td>网关配置</td>
+            <td><code>gateway.example.json</code> · <code>WB2A_GATEWAY_*</code> · <code>WB2A_API_KEY</code></td>
+            <td class="note">默认适配器 <code>http://127.0.0.1:7864</code>；Compose 覆盖为内网服务名。<code>WB2A_API_KEY</code> 同时注入网关与适配器，避免两层 Bearer 校验不一致。</td>
+            <td class="state">v1.4 新增</td>
           </tr>
           <tr class="chg-row">
-            <td>健康检查 / liveness</td>
-            <td><code>wget -q -O /dev/null http://127.0.0.1:7863/panel/</code></td>
-            <td class="note">Compose <code>healthcheck</code>：interval 30s / timeout 5s / retries 3 / start_period 5s；只判容器存活，不代表业务可用。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td>服务间鉴权</td>
+            <td><code>WB2A_GATEWAY_TOKEN</code> → <code>X-WB2A-Service-Token</code></td>
+            <td class="note">网关注入、适配器常量时间校验；空值保持旧部署兼容。适配器 <code>/livez</code> 无鉴权，仅用于进程存活。</td>
+            <td class="state">v1.4 新增</td>
           </tr>
           <tr class="chg-row">
-            <td>业务就绪 / readiness</td>
-            <td><code>GET /healthz</code></td>
-            <td class="note">业务就绪语义保留：无可用账号返回 503。Dockerfile 仍声明 <code>/healthz</code>，但 Compose healthcheck 已覆盖为 <code>/panel/</code>，以 Compose 为准。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+            <td>健康检查</td>
+            <td>gateway <code>/healthz</code><br>adapter <code>/livez</code><br>gateway <code>/readyz</code></td>
+            <td class="note">Compose 用前两者判断进程存活；<code>/readyz</code> 并发探测适配器中性 <code>/livez</code>，全部可达才返回 200，不依赖平台面板或账号池。</td>
+            <td class="state">v1.4 新增</td>
           </tr>
-          <tr class="chg-row">
-            <td>回滚</td>
-            <td>停服 → 换回上一镜像 / 二进制 → 启动</td>
-            <td class="note">不迁移 state；升级前备份 <code>config.json</code> 与 <code>data/</code>；回滚只换交付物，凭证与状态保持原文件。</td>
-            <td><span class="chg-badge">v1.1</span></td>
+          <tr>
+            <td>兼容 / 回滚</td>
+            <td>旧 <code>cmd/server</code> 单二进制入口</td>
+            <td class="note">API、面板路径、凭证格式、state v1 不变；回退旧镜像或直接运行 <code>/app/wb2api</code> 即可，不迁移状态。</td>
+            <td class="state">兼容保留</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p class="deploy-foot">v1.1 补充的是部署落点与健康检查口径，不代表后端重构已经实现；目标设计仍未全部落地。</p>
+    <p class="deploy-foot">部署基线从“单容器单进程”升级为“单镜像双 entrypoint、Compose 双服务”；唯一宿主发布端口仍为 7863，适配器 7864 仅内部可达。</p>
   </section>
 
   <!-- ======================================================================
@@ -1791,11 +1952,11 @@
     <div class="legend-grid">
       <div class="legend-item"><span class="swatch"></span><span><b>现有 / 复用模块</b><small>保持行为、路径、字段与部署方式</small></span></div>
       <div class="legend-item"><span class="swatch new"></span><span><b>目标新增边界</b><small>port.Adapter、Registry、适配器实现</small></span></div>
-      <div class="legend-item"><span class="swatch future"></span><span><b>未来演进</b><small>独立适配器进程、mTLS/token、独立回滚</small></span></div>
+      <div class="legend-item"><span class="swatch future"></span><span><b>后续多平台演进</b><small>新增平台适配服务、mTLS、独立镜像与更严格流控</small></span></div>
       <div class="legend-item"><span class="line-sample"></span><span><b>数据流</b><small>请求、SSE、凭证读取、状态读写</small></span></div>
       <div class="legend-item"><span class="line-sample control"></span><span><b>控制流</b><small>选择、能力协商、legacy facade、调度</small></span></div>
-      <div class="legend-item"><span class="line-sample future"></span><span><b>跨进程控制流</b><small>gRPC/HTTP + mTLS/token + deadline/backpressure</small></span></div>
-      <div class="legend-item"><span class="swatch chg"></span><span><b>v1.1 变更标注</b><small>虚线描边：部署落点 / 健康检查口径；可由顶部“隐藏高亮”关闭</small></span></div>
+      <div class="legend-item"><span class="line-sample future"></span><span><b>后续跨服务控制流</b><small>新增平台服务、mTLS、deadline/backpressure</small></span></div>
+      <div class="legend-item"><span class="swatch chg"></span><span><b>v1.4 变更标注</b><small>虚线描边：网关 / 适配器双服务、内网 HTTP/SSE、服务令牌、模型聚合与状态挂载；可由顶部“隐藏高亮”关闭</small></span></div>
     </div>
   </section>
 
@@ -1808,59 +1969,58 @@
       <div class="constraint"><span class="c-no">C-01</span><b><code>cn:</code> / <code>global:</code> 与 <code>owned_by=workbuddy</code> 不变</b><p>旧客户端的模型选择协议与 <code>/v1/models</code> 字段保持原义；新平台用注册表扩展，不重解释旧前缀。</p></div>
       <div class="constraint"><span class="c-no">C-02</span><b>旧 <code>/panel/api/*</code> 作为 legacy facade</b><p>41 条旧路由继续服务默认 WorkBuddy 适配器；新平台端点放到 <code>/panel/api/platforms/{adapter}/...</code>，旧前端不破坏。</p></div>
       <div class="constraint"><span class="c-no">C-03</span><b>新平台使用 <code>platform</code> / <code>selector</code></b><p>账号、模型、任务响应增加可选 <code>platform</code>；内部账号键用 <code>platform:uid</code>，避免不同平台 UID 碰撞。</p></div>
-      <div class="constraint"><span class="c-no">C-04</span><b>core 禁止 import platform</b><p>核心只依赖 <code>internal/port</code> 的 DTO 与错误契约；禁止 import <code>internal/upstream</code>、<code>internal/adapters/*</code>，防止边界回退。</p></div>
+      <div class="constraint"><span class="c-no">C-04</span><b>gateway 禁止 import 平台实现</b><p><code>internal/gateway</code> 只依赖标准库与 <code>internal/httpauth</code>；禁止 import <code>internal/upstream</code>、<code>internal/auth</code>、<code>internal/pool</code> 或 <code>internal/adapters/*</code>，平台知识只能留在适配服务。</p></div>
       <div class="constraint"><span class="c-no">C-05</span><b>单平台 <code>state</code> v1 不迁移</b><p>保持 <code>data/state.json</code> 既有键语义；新平台新增独立命名空间。升级前备份，回滚恢复备份即可。</p></div>
       <div class="constraint"><span class="c-no">C-06</span><b>配置新键优先、旧键兼容</b><p>新二进制优先读 <code>adapters.*</code>，缺失时回退旧 <code>global/cn/upstream/schedule</code>；保存时保留未知键，迁移期双写旧键镜像。</p></div>
       <div class="constraint"><span class="c-no">C-07</span><b>回滚换二进制</b><p>面板资源内嵌、无 CDN 刷新；回滚 = 停服 → 换回旧二进制/旧镜像 → 启动。凭证与 state 按上述兼容策略保留。</p></div>
-      <div class="constraint"><span class="c-no">C-08</span><b>安全边界不降级</b><p>管理面继续 Bearer；未来独立适配器加 mTLS/token。当前管理面与数据面共用 <code>api_key</code>，多平台阶段应拆分管理员密钥与审计。</p></div>
+      <div class="constraint"><span class="c-no">C-08</span><b>安全边界不降级</b><p>管理面继续 Bearer；网关到适配器使用可选 <code>X-WB2A-Service-Token</code>，生产跨主机必须启用。适配器 7864 不得发布公网；后续多平台再评估 mTLS 与管理员密钥拆分。</p></div>
     </div>
   </section>
 
   <!-- ======================================================================
-       架构级判断 v1.1
+       架构级判断 v1.4
        ====================================================================== -->
   <section class="judgments" id="judgments" aria-label="架构级判断">
-    <div class="section-title"><span><b>ARCHITECTURE JUDGMENTS</b> / 架构级判断 · v1.1</span><span>明确倾向，不是中立备忘</span></div>
+    <div class="section-title"><span><b>ARCHITECTURE JUDGMENTS</b> / 架构级判断 · v1.4</span><span>明确倾向，不是中立备忘</span></div>
     <div class="verdict-bar">
       <b>总体倾向 / VERDICT</b>
-      <strong>维持方案 1：单二进制 + 内置 WorkBuddy Adapter。</strong>现在拆独立进程，是用额外的 IPC、鉴权与运维成本，换一个尚未出现的隔离需求。先把 <code>port.Adapter</code> 契约、依赖门禁、状态单源与平台级熔断做对；出现第二个真实平台、独立发版/回滚或团队隔离刚需时，再按图 03 切独立进程。
+      <strong>采用“平台无关网关 + 平台适配微服务”，保留旧单二进制兼容入口。</strong>阶段3 已把请求入口与 WorkBuddy 协议、凭证、state、账号池和调度器拆成两个进程；网关无状态且不 import 平台实现，适配器不对外发布端口。这个选择的代价是多一次内网 HTTP 转发和服务令牌运维，收益是平台边界、独立扩缩容、故障隔离与后续多平台接入。当前不应再退回单体内置适配器，也不应急于引入 gRPC：先把 HTTP 契约、依赖门禁、真实 SSE 与跨主机鉴权做扎实。
     </div>
     <div class="judgment-grid">
       <article class="judgment">
         <span class="j-no">A-01 / LAYERING</span>
         <h3>分层与跨层调用</h3>
-        <p>目标依赖必须单向：<code>clients → internal/server → internal/pool → internal/port → adapter</code>；<code>panel</code> 只读应用服务与能力位。现状 <code>internal/server</code> 直接 import pool、panel 直接读 pool/upstream，属于跨层；迁移期应改为经 port / registry 的显式调用。</p>
-        <p><b>门禁：</b>CI 用 <code>go list -deps</code> 断言 core 包不依赖 <code>internal/adapters/*</code> 与 <code>internal/upstream</code>；否则边界会回退。</p>
-        <p class="verdict"><b>倾向：</b>先锁单向依赖，再谈平台扩展；跨层调用一律下沉为 port 方法或应用服务，不允许“为了快”直接 import 实现。</p>
+        <p>当前生产路径为 <code>clients → gateway → WorkBuddy adapter → upstream</code>。网关只承担 API Key、平台路由、模型聚合、反向代理与 SSE 传输；WorkBuddy 适配服务内部继续复用 <code>server / pool / upstream / auth</code>，避免在微服务化同时重写全部平台逻辑。</p>
+        <p><b>门禁：</b>用 <code>go list -deps ./internal/gateway</code> 断言不出现 <code>internal/upstream</code>、<code>internal/auth</code>、<code>internal/pool</code> 或 <code>internal/adapters/*</code>。新增平台只能通过 HTTP 契约接入，不允许网关按平台名写分支。</p>
+        <p class="verdict"><b>倾向：</b>网关保持“薄”，平台规则全部留在适配服务；任何 WorkBuddy 专有字段都不应穿过网关公共 DTO。</p>
       </article>
       <article class="judgment">
         <span class="j-no">A-02 / BOUNDARIES</span>
-        <h3>模块边界：职责重叠与漏项</h3>
-        <p>迁移期最大风险是 <code>internal/upstream</code> 与 <code>internal/adapters/workbuddy</code> 两份实现长期共存：协议、OAuth、签到、任务会双写双改。另一个漏项是模型目录、错误归一、平台能力声明没有明确 owner。</p>
-        <p><b>归属：</b>adapter 负责协议 / 认证 / 任务 / 凭证 / 模型目录 / 错误映射；core 负责路由 / 租约 / 会话 / 配额 / state；panel 只负责展示与操作入口。迁移是“搬移”，不是“复制”。</p>
-        <p class="verdict"><b>倾向：</b>目标态 <code>internal/upstream</code> 必须消失或降为 adapter 私有包；不允许双份实现跨版本并存。</p>
+        <h3>模块边界：网关薄、适配器厚</h3>
+        <p><code>internal/gateway</code> 是稳定公共入口，不持有账号、凭证或平台协议；<code>cmd/server</code> 与 <code>internal/server</code> 是 WorkBuddy 适配服务的实现细节。模型前缀、平台头、服务令牌与模型聚合属于网关；账号选择、签到、刷新、错误分类、面板与调度属于适配器。</p>
+        <p><b>归属：</b>网关拥有路由与传输；适配器拥有平台行为与状态；Compose 拥有网络和挂载边界。未来新增平台时复制适配服务骨架，不复制网关。</p>
+        <p class="verdict"><b>倾向：</b>宁可让适配器内部暂时保留 legacy 包，也不要把平台细节泄漏回网关；迁移是“搬移”，不是“复制”。</p>
       </article>
       <article class="judgment">
         <span class="j-no">A-03 / STATE</span>
-        <h3>状态唯一权威源与双写风险</h3>
-        <p><code>state.json</code> 与可选 Redis 不能同时作为运行时权威源；配置迁移期的新旧键镜像也不能变成永久双写。凭证、state、config 一旦各写两份，回滚与排障都会失去单一事实。</p>
-        <p><b>规则：</b>启动时二选一（本地 <code>state.json</code> 或 Redis）；账号键按 <code>platform:uid</code> 命名空间；凭证只由 adapter 单写；配置以新键为权威，旧键只读兼容。双写仅限一次性、可重入的迁移脚本。</p>
-        <p class="verdict"><b>倾向：</b>同一时刻只允许一个权威源；任何双写都必须有截止版本、校验和与回滚脚本，否则不做。</p>
+        <h3>状态唯一权威源与扩容边界</h3>
+        <p><code>auths/</code>、<code>data/</code>、<code>config.json</code> 只挂载到 WorkBuddy 适配器，state v1 不迁移。网关无状态，可以独立重启或横向扩展；适配器当前仍是单实例状态权威，不能直接多副本运行，否则调度器、会话和账号租约会竞争。</p>
+        <p><b>规则：</b>网关不得读写业务 state；适配器启动时保证单实例或引入分布式租约；凭证只由适配器单写。未来多平台各自持有独立 state 命名空间，不共享账号 UID 空间。</p>
+        <p class="verdict"><b>倾向：</b>状态权威越清楚越好；在适配器解决单实例与备份之前，不对适配器做负载均衡扩容。</p>
       </article>
       <article class="judgment">
         <span class="j-no">A-04 / LIFECYCLE</span>
-        <h3>生命周期、创建回收与异常兜底</h3>
-        <p>Registry 负责 adapter 的注册、健康、版本与能力位；adapter 负责自身 HTTP client、token refresh、任务 goroutine 的创建与回收。刷新凭证要 single-flight，避免并发刷新把账号踢下线。异常按平台熔断：一个平台初始化失败只标记 degraded，不得让整个进程退出；<code>deadline</code> / <code>backpressure</code> 由 core 统一施加。</p>
-        <p><b>兜底：</b>启动配置错误 fail fast；上游 / 账号故障按平台降级；优雅停机先停 scheduler，再关 adapter 与存储。</p>
-        <p class="verdict"><b>倾向：</b>生命周期归 core，资源归 adapter；异常必须平台隔离，禁止一个平台拖垮全部入口。</p>
+        <h3>生命周期、健康检查与故障隔离</h3>
+        <p>网关和适配器分别处理 SIGINT/SIGTERM 优雅停机。网关 <code>/healthz</code> 只判进程存活，<code>/readyz</code> 并发探测适配器中性 <code>/livez</code>；适配器 <code>/livez</code> 无鉴权且只判存活，业务就绪仍由原 <code>/healthz</code> 表达。</p>
+        <p><b>兜底：</b>适配器不可达时网关返回 502 <code>adapter_unavailable</code>；SSE 使用 <code>FlushInterval=-1</code> 避免中间缓冲；优雅停机先停止接收新请求，再等待在途连接。调度器只存在于适配器，避免网关扩容造成重复任务。</p>
+        <p class="verdict"><b>倾向：</b>liveness、readiness 与业务健康必须分开；不能把“进程还在”误报成“平台可用”。</p>
       </article>
       <article class="judgment">
         <span class="j-no">A-05 / PROCESS SPLIT</span>
-        <h3>当前方案代价 vs 独立适配器进程</h3>
-        <p><b>内置代价：</b>故障域共享（adapter bug 可拖垮 core）、依赖升级需整包重发、无法独立扩缩容 / 回滚、凭证与核心同进程、不同团队无法独立发版。</p>
-        <p><b>独立进程收益：</b>进程隔离、独立镜像 / 回滚、凭证边界更硬、可用不同语言与发布节奏。<br><b>成本：</b>IPC 契约版本化、mTLS/token 轮换、服务发现、额外健康检查 / 指标 / 追踪、网络失败模式与双份部署运维。</p>
-        <p><b>触发条件：</b>第二个真实平台且发布节奏独立；不同团队维护；需要进程级故障隔离或凭证合规隔离；adapter 需要独立扩缩容。仅“未来可能”不构成理由。</p>
-        <p class="verdict"><b>倾向：</b>现在不拆。先用契约测试把 <code>port.Adapter</code> 冻住，触发条件出现再切；为未来预留接口，不为未来预付运维成本。</p>
+        <h3>微服务代价与后续演进</h3>
+        <p><b>当前收益：</b>网关与 WorkBuddy 故障域分离、平台边界变硬、后续接入其他平台无需修改公共入口、适配器可独立回滚。<br><b>当前成本：</b>多一次内网 HTTP/SSE 转发、双服务健康检查、服务令牌配置、Compose 排障链路变长。</p>
+        <p><b>触发后续升级：</b>当跨主机部署、多团队维护或出现第二个真实平台时，再把共享令牌升级为 mTLS，把同镜像双 entrypoint 拆成独立镜像，并补充 deadline、backpressure、指标与链路追踪。</p>
+        <p class="verdict"><b>倾向：</b>现在保持 HTTP + 同镜像双入口，简单且可回滚；没有第二个真实平台前，不引入 gRPC、服务网格或独立编排平台。</p>
       </article>
     </div>
   </section>
@@ -1869,29 +2029,29 @@
        证据与设计说明
        ====================================================================== -->
   <section class="facts" aria-label="调研证据">
-    <div class="section-title"><span><b>EVIDENCE</b> / 调研证据</span><span>基于提交 73a7560</span></div>
+    <div class="section-title"><span><b>EVIDENCE</b> / 调研证据</span><span>基于 8ff8aa8 + 本轮工作树</span></div>
     <div class="fact-grid">
       <div class="fact"><span class="n">10,291</span><b>internal/upstream 生产代码行</b><span>不含测试；几乎全是 WorkBuddy 协议、认证与维护逻辑</span></div>
       <div class="fact"><span class="n">4×</span><b>go:embed 静态资源</b><span>index.html / app.js / mobile.css / mobile.js，约 283 KiB</span></div>
       <div class="fact"><span class="n">41×</span><b>/panel/api/* 管理接口</b><span>全部 Bearer；旧路由需作为 legacy facade 保留</span></div>
-      <div class="fact"><span class="n">0×</span><b>当前 Adapter / Registry</b><span>internal/server 直接依赖 pool / upstream；无平台抽象层</span></div>
-      <div class="fact"><span class="n">1×</span><b>Docker 单二进制</b><span>wb2api :7863；auths / data / config.json 三卷</span></div>
+      <div class="fact"><span class="n">1×</span><b>WorkBuddy Adapter / Registry</b><span>阶段1 模型契约；阶段2 HTTP / SSE error 帧分类、池元数据与聊天 HTTP gateway_hint；聊天传输与 SSE hint 仍走 upstream</span></div>
+      <div class="fact"><span class="n">2×</span><b>Compose 服务进程</b><span>gateway :7863 对外；WorkBuddy adapter :7864 仅内网；凭证 / state 只归适配器</span></div>
       <div class="fact"><span class="n">v1</span><b>单平台 state 结构</b><span>目标阶段不迁移；新平台独立命名空间</span></div>
     </div>
   </section>
 
   <section class="notes" aria-label="设计说明">
-    <div class="note-card"><h3>为什么先做内置适配器</h3><p>当前只有一个真实平台，先设计 IPC 容易把 WorkBuddy 的偶然细节固化成协议。内置适配器先跑通边界、能力位与测试，保持单镜像交付与回滚故事不变。</p></div>
-    <div class="note-card"><h3>为什么保留 legacy facade</h3><p>面板有 41 条管理 API、4 个内嵌资源，外部脚本也依赖旧路径。旧路由继续由默认适配器服务，新增能力走 <code>platform</code> 命名空间，避免一次性破坏现有运维。</p></div>
-    <div class="note-card"><h3>何时切独立进程</h3><p>出现第二个真实平台、适配器需要独立发版/回滚、不同团队维护，或需要进程级故障隔离时，把本地 <code>port.Adapter</code> 实现替换为 gRPC/HTTP client；核心契约不变。</p></div>
-    <div class="note-card"><h3>回滚纪律</h3><p>升级前备份 <code>config.json</code> 与 <code>state.json</code>；新平台凭证使用独立文件名前缀，旧版 <code>workbuddy*.json</code> glob 不会误读；回滚只换二进制/镜像。</p></div>
+    <div class="note-card"><h3>为什么网关保持无状态</h3><p>API Key、路由、模型聚合与 SSE 转发都不需要业务状态。网关不挂载凭证和 state，才能独立重启、扩容与发布，也不会因平台适配器内部迁移而被迫升级。</p></div>
+    <div class="note-card"><h3>为什么适配器保留旧实现</h3><p>WorkBuddy 协议、面板、调度和状态逻辑规模大且仍在演进。微服务化先把进程与网络边界切开，不一次性重写平台行为；旧 <code>cmd/server</code> 同时作为兼容入口。</p></div>
+    <div class="note-card"><h3>如何新增平台</h3><p>实现同样的外部 HTTP 协议与服务令牌边界，在 <code>gateway.json</code> 注册新适配器 ID / URL；需要显式选择时使用平台头或 <code>platform:model</code> 前缀，无需修改网关代码。</p></div>
+    <div class="note-card"><h3>回滚纪律</h3><p>升级前备份 <code>config.json</code> 与 <code>data/</code>；凭证格式和 state v1 不变。Compose 双服务可回退旧镜像，也可临时切回旧单二进制启动方式；不要删除或迁移现有状态目录。</p></div>
   </section>
 
   <!-- ======================================================================
-       变更台账 v1.1
+       变更台账 v1.4
        ====================================================================== -->
   <section class="ledger" id="ledger" aria-label="变更台账">
-    <div class="section-title"><span><b>CHANGE LEDGER</b> / 变更台账</span><span>仅 v1.1 保留变更高亮</span></div>
+    <div class="section-title"><span><b>CHANGE LEDGER</b> / 变更台账</span><span>仅 v1.4 保留变更高亮</span></div>
     <div class="table-scroll">
       <table class="ledger-table">
         <thead>
@@ -1905,22 +2065,43 @@
             <td><code>docs/architecture.html</code></td>
             <td class="state">基线 · 仅入台账</td>
           </tr>
-          <tr class="ledger-row chg">
-            <td>v1.1 <span class="chg-badge">当前</span></td>
+          <tr class="ledger-row">
+            <td>v1.1</td>
             <td>2026-11-29</td>
             <td>深/浅主题与变更追踪；隐藏高亮开关；部署落点（工作目录 / 容器 / 镜像 / 端口 / 三卷 / 回滚）；Compose <code>/panel/</code> 存活探针与 <code>/healthz</code> 业务就绪口径；架构级判断区。</td>
             <td><code>docs/architecture.html</code>；无后端 / Compose 代码改动</td>
-            <td class="state">当前 · 保留高亮</td>
+            <td class="state">历史 · 仅入台账</td>
+          </tr>
+          <tr class="ledger-row">
+            <td>v1.2</td>
+            <td>2026-11-29</td>
+            <td>阶段1 契约落地：新增 <code>internal/port</code> 模型契约、线程安全 <code>internal/adapter.Registry</code>、<code>internal/adapters/workbuddy</code>；<code>/v1/chat/completions</code> 模型解析与 <code>/v1/models</code> 的 id / owned_by 经 Registry + Adapter；nil Registry 保留旧解析回退；新增解析矩阵 / 身份 / 并发测试。</td>
+            <td><code>internal/port</code> · <code>internal/adapter</code> · <code>internal/adapters/workbuddy</code> · <code>internal/server</code> · <code>cmd/server</code> · 本图</td>
+            <td class="state">历史 · 仅入台账</td>
+          </tr>
+          <tr class="ledger-row">
+            <td>v1.3</td>
+            <td>2026-11-29</td>
+            <td>阶段2 错误边界落地：新增 <code>ErrorClass / PlatformError / ErrorClassifier / ErrorHinter</code>；Registry 按模型选择错误能力；WorkBuddy Adapter 委托既有分类与 HTTP hint 规则；聊天 HTTP / SSE error 帧、池动作和末端透传改消费中性契约；nil Registry 与 refresh/search/SSE hint 保留兼容；新增全分类矩阵、元数据、池动作、响应对照和注入式测试。</td>
+            <td><code>internal/port/error.go</code> · <code>internal/adapter</code> · <code>internal/adapters/workbuddy/error.go</code> · <code>internal/server</code> · 本图；未改 panel / pool / auth / upstream / 部署</td>
+            <td class="state">历史 · 仅入台账</td>
+          </tr>
+          <tr class="ledger-row chg">
+            <td>v1.4 <span class="chg-badge">当前</span></td>
+            <td>2026-11-30</td>
+            <td>阶段3 微服务化：新增平台无关 <code>gateway</code> 与 <code>cmd/gateway</code>；支持默认 / 显式平台路由、模型前缀剥离、多适配器模型聚合、SSE 透明转发与 <code>/readyz</code>；WorkBuddy 服务增加服务令牌中间件与 <code>/livez</code>；Compose 拆为 <code>wb2api</code> + <code>wb2api-workbuddy</code>，仅发布 7863，凭证 / state / config 只挂适配器；旧单二进制入口保留。</td>
+            <td><code>internal/gateway</code> · <code>cmd/gateway</code> · <code>internal/httpauth</code> · <code>internal/server</code> · <code>cmd/server</code> · <code>Dockerfile</code> · <code>docker-compose.yml</code> · <code>README.md</code> · 本图</td>
+            <td class="state">当前 · 阶段3 保留高亮</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p class="deploy-foot">v1.0 只在台账中保留记录，不在图面高亮；v1.1 的虚线标注可随时隐藏，恢复纯架构视图。</p>
+    <p class="deploy-foot">v1.0 / v1.1 / v1.2 / v1.3 只在台账保留历史，不在图面高亮；v1.4 的虚线标注可随时隐藏，恢复纯架构视图。</p>
   </section>
 
   <footer>
-    <p><b>说明：</b>这是目标架构设计，不代表代码已全部实现。图中 <span class="mono">NEW</span> / <span class="mono">FUTURE</span> 节点与包路径是设计边界，落地时需以实际提交为准。基于提交 <span class="mono">73a7560</span> 的调研；现状事实与约束来自仓库源码、配置、Dockerfile、CI 与文档。v1.1 仅升级图纸与交付规范，不改变“目标设计尚未全部落地”的事实。</p>
-    <div class="footer-mark">WB2A-ARCH-01 · REV 1.1<br>NO EXTERNAL ASSETS</div>
+    <p><b>说明：</b>本页记录当前已落地的微服务架构，同时保留阶段0、阶段1/2 与后续演进视图。阶段1（v1.2）已落地模型契约与 Registry；阶段2（v1.3）已落地中性错误契约、聊天 HTTP / SSE error 帧分类、池动作策略和聊天 HTTP gateway_hint；阶段3（v1.4）已落地 gateway / WorkBuddy 适配器双进程、Compose 双服务、内网服务令牌、模型聚合、SSE 转发与状态归属边界。真实账号聊天 E2E、跨主机 mTLS、独立镜像与多平台接入仍属于后续验证或演进项。基于提交 <span class="mono">8ff8aa8</span> + 本轮工作树；基线事实与约束来自仓库源码、配置、Dockerfile、CI 与文档。</p>
+    <div class="footer-mark">WB2A-ARCH-01 · REV 1.4<br>NO EXTERNAL ASSETS</div>
   </footer>
 
 </div>
@@ -1943,11 +2124,12 @@
 (function () {
   'use strict';
 
-  var viewNames = ['current', 'target', 'future'];
+  var viewNames = ['current', 'target', 'microservices', 'future'];
   var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-view-btn]'));
   var views = {
     current: document.getElementById('view-current'),
     target: document.getElementById('view-target'),
+    microservices: document.getElementById('view-microservices'),
     future: document.getElementById('view-future')
   };
   var inspectName = document.getElementById('inspectName');
@@ -2021,7 +2203,7 @@
     if (changeButton) {
       changeButton.textContent = changesHidden ? '显示高亮' : '隐藏高亮';
       changeButton.setAttribute('aria-pressed', changesHidden ? 'true' : 'false');
-      changeButton.setAttribute('aria-label', changesHidden ? '显示 v1.1 变更高亮' : '隐藏 v1.1 变更高亮');
+      changeButton.setAttribute('aria-label', changesHidden ? '显示 v1.4 变更高亮' : '隐藏 v1.4 变更高亮');
     }
   }
   applyChangesVisibility();
@@ -2143,7 +2325,7 @@
   }
 
   function showView(name, focusTab) {
-    if (viewNames.indexOf(name) === -1) name = 'target';
+    if (viewNames.indexOf(name) === -1) name = 'microservices';
     viewNames.forEach(function (key) {
       views[key].hidden = key !== name;
     });
@@ -2204,8 +2386,8 @@
     }
   });
 
-  var initial = window.location.hash ? window.location.hash.slice(1) : 'target';
-  if (viewNames.indexOf(initial) === -1) initial = 'target';
+  var initial = window.location.hash ? window.location.hash.slice(1) : 'microservices';
+  if (viewNames.indexOf(initial) === -1) initial = 'microservices';
   showView(initial, false);
 })();
 </script>
