@@ -11,7 +11,13 @@ scripts/__pycache__/
 /wb2api
 /gateway
 /signin_bin
+/bin/
+<<<<<<< HEAD
 # 真实配置不进镜像（镜像默认用 example，生产以挂载卷或环境变量覆盖）
+=======
+/bin/
+# 真实配置不进镜像（镜像默认用 config.example.json，生产以挂载卷覆盖）
+>>>>>>> 5410454 (fix(panel): 修复 #241 表格空白 + 前端冒烟测试 + 请求体解析收敛/可靠性清理 (cherry-pick from upstream PR #252 by Dave-he; 排除与 #250/#260 重复的 4 个 hunk))
 config.json
 gateway.json
 PLAN.md
