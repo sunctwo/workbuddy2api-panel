@@ -22,21 +22,29 @@ let reqRangeState = null; // 请求记录的时间范围（用量页的见 trang
 const $ = id => document.getElementById(id);
 
 /* ── 主题 ─────────────────────────────────────────────────────────── */
-/* 两态翻转（浅/深），首次访问跟随系统偏好；点击总是切换可见外观，符合直觉。 */
+/* 三态循环（浅 → 深 → 多巴胺），首次访问跟随系统偏好；点击总是切到下一套外观。
+   多巴胺主题只换设计令牌、不改布局，所以来回切换不会引起重排跳动。 */
 function effTheme() {
   return theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : theme;
 }
 function applyTheme() {
   const eff = effTheme();
   document.documentElement.dataset.theme = eff;
-  $('icoTheme').innerHTML = eff === 'light'
-    ? '<circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M12.8 3.2l-1.4 1.4M4.6 11.4l-1.4 1.4"/>'
-    : '<path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8z"/>';
-  $('btnTheme').title = eff === 'light' ? '切换到深色' : '切换到浅色';
+  const ICONS = {
+    light: '<circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M12.8 3.2l-1.4 1.4M4.6 11.4l-1.4 1.4"/>',
+    dark: '<path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8z"/>',
+    // 多巴胺：四角星（sparkle），与日月图标区分开
+    dopamine: '<path d="M8 1.8l1.35 3.5 3.5 1.35-3.5 1.35L8 11.5 6.65 8l-3.5-1.35L6.65 5.3z"/><path d="M12.6 10.6l.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45L10.6 12.6l1.45-.55z"/>',
+  };
+  $('icoTheme').innerHTML = ICONS[eff] || ICONS.dark;
+  const NAMES = { light: '浅色', dark: '深色', dopamine: '多巴胺' };
+  $('btnTheme').title = '当前：' + (NAMES[eff] || '深色') + '，点击切换';
 }
 addEventListener('change', applyTheme);
+const THEME_CYCLE = ['light', 'dark', 'dopamine'];
 $('btnTheme').onclick = () => {
-  theme = effTheme() === 'light' ? 'dark' : 'light';
+  const cur = effTheme();
+  theme = THEME_CYCLE[(THEME_CYCLE.indexOf(cur) + 1) % THEME_CYCLE.length];
   localStorage.setItem(LS_THEME, theme);
   applyTheme();
 };
@@ -255,6 +263,7 @@ function rateLimitMeta(row, now) {
   const until = parseAPITime(row && row.until);
   const deadline = resetAt || until;
   const remaining = deadline > now ? Math.round((deadline - now) / 1000) : 0;
+  let detail; // 'use strict' 下隐式全局赋值抛 ReferenceError，整张账号表渲染不出来
   if (kind === 'model_unavailable') {
     return {
       model,
