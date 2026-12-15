@@ -1,0 +1,313 @@
+/* theme-dopamine.css — 「多巴胺」第三套主题（奶油粉彩 + 薄荷绿 / 柠檬黄）
+ *
+ * 设计意图：默认的深色石墨是仪表盘语言，适合长时间盯盘；但很多人第一次打开面板
+ * 是在手机上「瞄一眼就走」，冷色调并不友好。这套主题把同一套信息层级换成低饱和
+ * 粉彩背景 + 小面积高饱和强调色（薄荷绿做主操作、柠檬黄做次级操作），
+ * 控件加大圆角与软阴影，观感轻快但保持工具页的直接性。
+ *
+ * 约束：
+ *   1) 只覆盖设计令牌与材质（颜色 / 圆角 / 阴影 / 渐变），不改任何布局尺寸，
+ *      所以三种主题之间不会出现跳动或错位；
+ *   2) 全部规则挂在 html[data-theme="dopamine"] 下，未选该主题时零影响；
+ *   3) 文字对比度按 WCAG AA 校正：薄荷底一律配深墨绿字，柠檬底配深褐字。
+ */
+
+html[data-theme="dopamine"] {
+  --bg: #fdf6f9;
+  --surface: #ffffff;
+  --surface-2: #fffcf3;
+  --raise: #ffffff;
+
+  --line: #ead9e3;
+  --line-soft: #f6ebf1;
+
+  --ink: #2b2334;
+  --ink-2: #5c5468;
+  --ink-3: #7a7286;
+
+  /* 强调色 = 薄荷绿。accent-ink 用深墨绿而不是白色：白字在 #0cc99b 上对比度只有 2:1。 */
+  --accent: #0bb389;
+  --accent-ink: #04302a;
+  --accent-soft: rgba(11, 179, 137, .13);
+
+  --ok: #0b8562;
+  --ok-soft: rgba(15, 157, 116, .13);
+  --warn: #a15f00;
+  --warn-soft: rgba(224, 158, 22, .16);
+  --bad: #e0494f;
+  --bad-soft: rgba(224, 73, 79, .12);
+
+  --shadow: 0 1px 2px rgba(122, 90, 110, .07), 0 10px 28px -18px rgba(122, 90, 110, .45);
+
+  /* 本主题专有：糖果色 */
+  --dopa-mint-1: #21dfb1;
+  --dopa-mint-2: #0bb389;
+  --dopa-mint-3: #079a76;
+  --dopa-lemon-1: #fff3b0;
+  --dopa-lemon-2: #ffe76d;
+  --dopa-lemon-3: #ffd84d;
+  --dopa-pink: #ffe0ec;
+  --dopa-sky: #dceefb;
+  --dopa-lilac: #e9e2ff;
+  --dopa-ink: #2b2334;
+}
+
+/* ── 页面底色：四角粉彩雾，固定不随滚动 ───────────────────────────── */
+html[data-theme="dopamine"] body {
+  background:
+    radial-gradient(1100px 620px at 0% -8%, var(--dopa-pink) 0%, rgba(255, 224, 236, 0) 62%),
+    radial-gradient(900px 560px at 100% -4%, #fff6dc 0%, rgba(255, 246, 220, 0) 58%),
+    radial-gradient(1000px 700px at 88% 104%, var(--dopa-sky) 0%, rgba(220, 238, 251, 0) 60%),
+    radial-gradient(760px 520px at -6% 96%, #e6f7f1 0%, rgba(230, 247, 241, 0) 58%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ── 壳层 / 导航 ─────────────────────────────────────────────────── */
+html[data-theme="dopamine"] .nav {
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: saturate(140%) blur(10px);
+  border-right: 1px solid var(--line);
+}
+html[data-theme="dopamine"] .nav .brand .name {
+  background: linear-gradient(96deg, #ff8fb1 0%, #b39cff 46%, var(--dopa-mint-2) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+}
+html[data-theme="dopamine"] .nav a {
+  border-radius: 10px;
+  color: var(--ink-2);
+}
+html[data-theme="dopamine"] .nav a:hover { background: var(--surface-2); color: var(--ink); }
+html[data-theme="dopamine"] .nav a.on {
+  background: linear-gradient(180deg, var(--dopa-mint-1), var(--dopa-mint-2));
+  color: #04302a;
+  font-weight: 650;
+  box-shadow: 0 4px 12px -6px rgba(11, 179, 137, .7), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+html[data-theme="dopamine"] .nav a.on svg { opacity: 1; }
+html[data-theme="dopamine"] .nav .sig { border-top-color: var(--line-soft); }
+
+html[data-theme="dopamine"] .topbar {
+  background: rgba(255, 255, 255, .72);
+  backdrop-filter: saturate(140%) blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+html[data-theme="dopamine"] .topbar h2 { font-weight: 700; letter-spacing: -.01em; }
+
+/* ── 按钮：主操作薄荷渐变、普通按钮柠檬奶白、危险保持红 ──────────── */
+html[data-theme="dopamine"] button {
+  background: linear-gradient(180deg, #fffdf7, var(--surface-2));
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--ink);
+  font-weight: 550;
+  box-shadow: 0 1px 2px rgba(122, 90, 110, .06);
+  transition: border-color .12s, background .12s, box-shadow .12s, transform .06s;
+}
+html[data-theme="dopamine"] button:hover:not(:disabled) {
+  border-color: #e7cfe0;
+  box-shadow: 0 3px 10px -6px rgba(122, 90, 110, .5);
+}
+html[data-theme="dopamine"] button:active:not(:disabled) { transform: translateY(1px); }
+
+html[data-theme="dopamine"] button.primary {
+  background: linear-gradient(180deg, var(--dopa-mint-1) 0%, var(--dopa-mint-2) 62%, var(--dopa-mint-3) 100%);
+  border-color: var(--dopa-mint-3);
+  color: var(--accent-ink);
+  font-weight: 700;
+  box-shadow: 0 6px 16px -8px rgba(11, 179, 137, .85), inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+html[data-theme="dopamine"] button.primary:hover:not(:disabled) { filter: brightness(1.04); }
+
+html[data-theme="dopamine"] button.ghost {
+  background: rgba(255, 255, 255, .6);
+  box-shadow: none;
+}
+html[data-theme="dopamine"] button.danger { color: var(--bad); }
+html[data-theme="dopamine"] button:disabled { opacity: .55; box-shadow: none; }
+
+/* 柠檬黄的次级动作（下载 / 排序 / 选择图片这类），由调用方加 .lemon */
+html[data-theme="dopamine"] button.lemon {
+  background: linear-gradient(180deg, var(--dopa-lemon-1) 0%, var(--dopa-lemon-2) 70%, var(--dopa-lemon-3) 100%);
+  border-color: var(--dopa-lemon-3);
+  color: #6b4a00;
+  font-weight: 650;
+  box-shadow: 0 6px 16px -9px rgba(214, 168, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+
+/* ── 卡片 / 面板 ─────────────────────────────────────────────────── */
+html[data-theme="dopamine"] .box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+html[data-theme="dopamine"] .box > header {
+  border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, #fffdfa, #ffffff);
+  /* 本主题的按钮 / 胶囊比原版略宽（圆角更大、字重更粗），窄一档窗口下头部会横向溢出
+     （上游深色主题也有 3px 溢出）。允许换行比裁掉最右侧按钮更好。 */
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+html[data-theme="dopamine"] .box > header h3 { font-weight: 700; }
+
+/* 统计条：白底 + 彩色数字，最左一条用薄荷细高光呼应主色 */
+html[data-theme="dopamine"] .stats {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+html[data-theme="dopamine"] .stat { border-right-color: var(--line-soft); border-bottom-color: var(--line-soft); }
+html[data-theme="dopamine"] .stat .k { color: var(--ink-3); }
+html[data-theme="dopamine"] .stat .v { font-weight: 700; }
+html[data-theme="dopamine"] .stat.good .v { color: var(--ok); }
+html[data-theme="dopamine"] .stat.warn .v { color: var(--warn); }
+html[data-theme="dopamine"] .stat.bad .v { color: var(--bad); }
+
+/* ── 表格 ────────────────────────────────────────────────────────── */
+html[data-theme="dopamine"] .acc th {
+  background: linear-gradient(180deg, #f6fdfa, #effaf6);
+  color: #3c6a5d;
+  font-weight: 650;
+  border-bottom: 1px solid #dff3ec;
+}
+html[data-theme="dopamine"] .acc td { border-bottom-color: var(--line-soft); }
+html[data-theme="dopamine"] .acc tbody tr:hover { background: #f4fdf9; }
+html[data-theme="dopamine"] .acc.zebra tbody tr:nth-child(even) { background: #fffcf4; }
+html[data-theme="dopamine"] .acc.zebra tbody tr:nth-child(even):hover { background: #f4fdf9; }
+html[data-theme="dopamine"] .acc .mark i { border-radius: 3px; }
+
+/* ── 状态标签：胶囊 + 粉彩底 ─────────────────────────────────────── */
+html[data-theme="dopamine"] .tag {
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+html[data-theme="dopamine"] .tag.ok { background: #e2f8ef; color: #0a7f5d; border-color: #c8efdf; }
+html[data-theme="dopamine"] .tag.warn { background: #fff3d2; color: #8a5a00; border-color: #ffe6a6; }
+html[data-theme="dopamine"] .tag.bad { background: #ffe6e7; color: #b7313a; border-color: #ffd0d3; }
+html[data-theme="dopamine"] .tag.mute { background: #f4f1f7; color: var(--ink-3); border-color: var(--line); }
+
+/* ── 输入控件 ────────────────────────────────────────────────────── */
+html[data-theme="dopamine"] input,
+html[data-theme="dopamine"] select,
+html[data-theme="dopamine"] textarea {
+  background: #fffdfa;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+}
+html[data-theme="dopamine"] input:focus,
+html[data-theme="dopamine"] select:focus,
+html[data-theme="dopamine"] textarea:focus {
+  border-color: var(--dopa-mint-2);
+  box-shadow: 0 0 0 3px rgba(11, 179, 137, .16);
+  outline: none;
+}
+html[data-theme="dopamine"] :focus-visible { outline: 2px solid var(--dopa-mint-2); outline-offset: 2px; }
+html[data-theme="dopamine"] input[type=checkbox] { accent-color: var(--dopa-mint-2); }
+
+/* ── 分段控件 / 胶囊切换 ─────────────────────────────────────────── */
+html[data-theme="dopamine"] .vtabs { background: #f6f1f6; border-radius: 999px; padding: 3px; }
+html[data-theme="dopamine"] .vtabs button { border-radius: 999px; background: transparent; box-shadow: none; }
+html[data-theme="dopamine"] .vtabs button.on {
+  background: #ffffff;
+  color: #0a7f5d;
+  box-shadow: 0 2px 8px -4px rgba(11, 179, 137, .6);
+}
+html[data-theme="dopamine"] .chips .chip { border-radius: 999px; }
+html[data-theme="dopamine"] .chips .chip.on {
+  background: linear-gradient(180deg, var(--dopa-mint-1), var(--dopa-mint-2));
+  color: #04302a;
+  font-weight: 650;
+}
+
+/* ── 弹层 / 遮罩 ─────────────────────────────────────────────────── */
+html[data-theme="dopamine"] .veil { background: rgba(58, 40, 56, .38); backdrop-filter: blur(3px); }
+html[data-theme="dopamine"] .dlg {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px -24px rgba(90, 60, 80, .45);
+}
+
+/* ── 空状态 ──────────────────────────────────────────────────────── */
+html[data-theme="dopamine"] .empty .big { color: var(--ink-2); }
+
+/* ── 滚动条（桌面 WebKit）：细、粉彩 ─────────────────────────────── */
+html[data-theme="dopamine"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+html[data-theme="dopamine"] ::-webkit-scrollbar-thumb {
+  background: #ecd9e4;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+html[data-theme="dopamine"] ::-webkit-scrollbar-thumb:hover { background: #e0c4d4; background-clip: content-box; }
+html[data-theme="dopamine"] ::-webkit-scrollbar-track { background: transparent; }
+
+/* 原生日期/时间选择器跟随浅色 */
+html[data-theme="dopamine"] .trange input[type=datetime-local] { color-scheme: light; }
+
+/* ── 主题存在感：粉彩轮转（统计卡 / KPI / 小节标题）──────────────────
+ * 大面积白卡是数据可读性的底线，所以颜色只铺在「块与块之间」：统计格、
+ * KPI 卡、小节标题胶囊。色底一律极浅（L≈97%），深色文字对比度不受影响。 */
+html[data-theme="dopamine"] .stats .stat:nth-child(7n+1) { background: linear-gradient(180deg, #fff7fb, #fdeef6); }
+html[data-theme="dopamine"] .stats .stat:nth-child(7n+2) { background: linear-gradient(180deg, #f4fdf9, #e9faf2); }
+html[data-theme="dopamine"] .stats .stat:nth-child(7n+3) { background: linear-gradient(180deg, #fffdf3, #fff8e2); }
+html[data-theme="dopamine"] .stats .stat:nth-child(7n+4) { background: linear-gradient(180deg, #f6fbff, #ecf5fd); }
+html[data-theme="dopamine"] .stats .stat:nth-child(7n+5) { background: linear-gradient(180deg, #fbf8ff, #f3efff); }
+html[data-theme="dopamine"] .stats .stat:nth-child(7n+6) { background: linear-gradient(180deg, #f3fdfb, #e8f8f4); }
+html[data-theme="dopamine"] .stats .stat:nth-child(7n+7) { background: linear-gradient(180deg, #fff9f4, #fdf0e6); }
+
+html[data-theme="dopamine"] .kpi {
+  background: linear-gradient(180deg, #ffffff, #fdf7fb);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(122, 90, 110, .05);
+}
+html[data-theme="dopamine"] .kpi:nth-child(3n+1) { background: linear-gradient(180deg, #f5fdf9, #e9faf2); border-color: #dcf2e9; }
+html[data-theme="dopamine"] .kpi:nth-child(3n+2) { background: linear-gradient(180deg, #fffdf4, #fff8e0); border-color: #fbeec4; }
+html[data-theme="dopamine"] .kpi:nth-child(3n+3) { background: linear-gradient(180deg, #f7fbff, #ebf4fd); border-color: #dcebf8; }
+
+/* 卡片标题左侧薄荷竖条：一眼分得清每张卡的起点 */
+html[data-theme="dopamine"] .box > header h3 { position: relative; padding-left: 11px; }
+html[data-theme="dopamine"] .box > header h3::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 13px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--dopa-mint-1), var(--dopa-mint-2));
+}
+
+/* ── 手机端：胶囊条与卡片同步换肤（mobile.css 之后加载，层叠自然生效）── */
+@media (max-width: 760px) {
+  html[data-theme="dopamine"] body.sp .nav {
+    background: rgba(255, 255, 255, .9);
+    border-bottom: 1px solid var(--line);
+  }
+  html[data-theme="dopamine"] body.sp .nav a.on {
+    background: linear-gradient(180deg, var(--dopa-mint-1), var(--dopa-mint-2));
+    color: #04302a;
+  }
+  html[data-theme="dopamine"] .box,
+  html[data-theme="dopamine"] .stats { border-radius: 14px; }
+  /* 单页模式下的小节标题做成粉彩胶囊，滚到哪一节一眼可见 */
+  html[data-theme="dopamine"] .sp-h {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: linear-gradient(96deg, #e6faf2, #f1eeff 60%, #ffeef6);
+    color: #0a5c49;
+    box-shadow: inset 0 0 0 1px rgba(11, 179, 137, .12);
+  }
+}
